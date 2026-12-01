@@ -8,17 +8,32 @@ import { platformIntroductionScript } from "../lib/content/platform-introduction
 export default function LandingPage() {
   const [tutorialOpen, setTutorialOpen] = useState(false);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const tutorialButtonRef = useRef<HTMLButtonElement>(null);
+  const dialogRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     if (!tutorialOpen) return;
+    const returnFocus = tutorialButtonRef.current;
 
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") setTutorialOpen(false);
+      if (event.key !== "Tab") return;
+      const focusable = Array.from(dialogRef.current?.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), a[href], audio[controls], summary, [tabindex]:not([tabindex="-1"])'
+      ) ?? []).filter(element => element.getClientRects().length > 0);
+      const first = focusable[0];
+      const last = focusable.at(-1);
+      if (!first || !last) return;
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
     };
 
     window.addEventListener("keydown", onKeyDown);
     closeButtonRef.current?.focus();
-    return () => window.removeEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      returnFocus?.focus();
+    };
   }, [tutorialOpen]);
 
   return (
@@ -27,16 +42,16 @@ export default function LandingPage() {
         <div className="landing-background-visual" aria-hidden="true" />
         <div className="landing-copy">
           <p className="landing-kicker">{TEMPORARY_PRODUCT_NAME}</p>
-          <h1 id="landing-title">An AI-Guided<br />Conversation Studio.</h1>
+          <h1 id="landing-title"><span>Go beyond hello.</span><span>Speak with confidence.</span></h1>
           <p className="landing-intro">
-            Build confidence for a live language interview through realistic speaking practice,
-            thoughtful review, and repeatable preparation.
+            Practice a language with Maya, your AI conversation partner. Replay your conversation
+            and download feedback for your next practice.
           </p>
 
           <div className="landing-actions" aria-label="Get started">
-            <Link className="landing-primary-action" href="/practice">Set Up Practice</Link>
-            <button className="landing-secondary-action" type="button" onClick={() => setTutorialOpen(true)}>
-              <span aria-hidden="true">▶</span> Listen to How This Works
+            <Link className="landing-primary-action" href="/practice">Begin My Practice</Link>
+            <button ref={tutorialButtonRef} className="landing-secondary-action" type="button" onClick={() => setTutorialOpen(true)}>
+              <span aria-hidden="true">▶</span> How it works
             </button>
           </div>
         </div>
@@ -46,7 +61,7 @@ export default function LandingPage() {
         <div className="tutorial-backdrop" role="presentation" onMouseDown={(event) => {
           if (event.currentTarget === event.target) setTutorialOpen(false);
         }}>
-          <section className="tutorial-dialog" role="dialog" aria-modal="true" aria-labelledby="tutorial-title">
+          <section ref={dialogRef} className="tutorial-dialog" role="dialog" aria-modal="true" aria-labelledby="tutorial-title">
             <button ref={closeButtonRef} className="tutorial-close" type="button" aria-label="Close explanation" onClick={() => setTutorialOpen(false)}>×</button>
             <p className="tutorial-kicker">How it works</p>
             <h2 id="tutorial-title">How the studio works</h2>

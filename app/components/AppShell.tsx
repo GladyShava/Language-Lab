@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { PRODUCT_DESCRIPTOR, TEMPORARY_PRODUCT_NAME } from "../../lib/brand";
 
@@ -12,6 +12,15 @@ const navItems = [
 
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
+
+  function goBack() {
+    // Unlike history.length, this excludes a new tab's initial blank entry.
+    const browserNavigation = (window as Window & { navigation?: { canGoBack: boolean } }).navigation;
+    const canGoBack = browserNavigation?.canGoBack ?? (window.history.length > 1);
+    if (canGoBack) router.back();
+    else router.replace("/");
+  }
   const isLandingPage = pathname === "/";
   const isResourcesPage = pathname.startsWith("/resources");
   const hideFooter = isLandingPage || isResourcesPage || pathname === "/about" || pathname === "/practice";
@@ -26,6 +35,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </span>
         </Link>
         <nav className="main-nav" aria-label="Main navigation">
+          <button type="button" className="nav-back" onClick={goBack} aria-label="Go to previous page"><span className="nav-icon" aria-hidden="true">←</span><span>Back</span></button>
           {navItems.map((item) => {
             const active = pathname.startsWith(item.href);
             return <Link key={item.href} className={active ? "active" : ""} href={item.href}><span className="nav-icon" aria-hidden="true">{item.icon}</span><span>{item.label}</span></Link>;

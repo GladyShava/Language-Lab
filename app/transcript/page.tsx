@@ -2,8 +2,6 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { evaluateAdaptiveConversation, type AdaptiveRubricProfile } from "@/lib/conversation/adaptive-rubric";
-import { createSimpleFeedback } from "@/lib/report/simple-feedback";
 import { readPracticeBackup, savePracticeBackup } from "@/lib/practice/recovery";
 import type { PracticeSnapshot } from "@/lib/practice/store";
 import { readLocalRecording } from "@/lib/practice/local-recordings";
@@ -24,20 +22,16 @@ interface TranscriptLine {
 export default function TranscriptPage() {
   const [transcript, setTranscript] = useState<TranscriptLine[]>([]);
   const [loadedSession, setLoadedSession] = useState(false);
-  const [sessionTitle, setSessionTitle] = useState("Your practice conversation");
-  const [sessionDate, setSessionDate] = useState("");
   const [loading, setLoading] = useState(false);
-  const [query, setQuery] = useState("");
+  const [transcriptOpen, setTranscriptOpen] = useState(false);
   const [filter, setFilter] = useState<TranscriptFilter>("all");
   const [playingId, setPlayingId] = useState<string | null>(null);
   const [playingAll, setPlayingAll] = useState(false);
   const [active, setActive] = useState(0);
   const [loadNote, setLoadNote] = useState("");
-  const [communityHref, setCommunityHref] = useState("/community");
   const [reportHref, setReportHref] = useState("");
   const [downloadingReport, setDownloadingReport] = useState(false);
   const [reportNote, setReportNote] = useState("");
-  const [rubricProfile, setRubricProfile] = useState<AdaptiveRubricProfile | null>(null);
   const [languagePackId, setLanguagePackId] = useState(defaultLanguagePack.pack.id);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const playbackRun = useRef(0);
@@ -70,14 +64,13 @@ export default function TranscriptPage() {
         if (!response.ok) throw new Error("Session unavailable");
         return await response.json() as {
           snapshot: PracticeSnapshot;
-          rubricProfile: AdaptiveRubricProfile;
         };
       }).then(data => backup && (backup.snapshot.turns.length > data.snapshot.turns.length || backup.snapshot.status === "completed" && data.snapshot.status !== "completed")
-        ? { snapshot: backup.snapshot, rubricProfile: evaluateAdaptiveConversation(backup.snapshot.turns, backup.snapshot.localeTag) } : data)
+        ? { snapshot: backup.snapshot } : data)
         .catch(error => {
           if (!backup) throw error;
           setLoadNote("Your conversation was recovered from this device. Your transcript and report are available.");
-          return { snapshot: backup.snapshot, rubricProfile: evaluateAdaptiveConversation(backup.snapshot.turns, backup.snapshot.localeTag) };
+          return { snapshot: backup.snapshot };
         }),
       fetch(`/api/practice/recording?sessionId=${encodeURIComponent(sessionId)}&mode=${encodeURIComponent(mode)}`).then(async (response) => {
         if (!response.ok) return { recordings: [] };
@@ -102,14 +95,10 @@ export default function TranscriptPage() {
           recordingUrl: recordingUrls.get(turn.id),
         } satisfies TranscriptLine;
       });
-      setCommunityHref(`/community?sessionId=${encodeURIComponent(sessionId)}&mode=${encodeURIComponent(mode)}`);
       reportSnapshot.current = sessionData.snapshot;
       savePracticeBackup({ ...backup, snapshot: sessionData.snapshot, mode: mode === "d1" ? "d1" : "memory" });
       setReportHref(`/api/practice/report?sessionId=${encodeURIComponent(sessionId)}&mode=${encodeURIComponent(mode)}`);
-      setSessionTitle(sessionData.snapshot.title);
-      setSessionDate(new Date(sessionData.snapshot.turns[0]?.occurredAt ?? Date.now()).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" }));
       setLanguagePackId(sessionData.snapshot.languagePackId);
-      setRubricProfile(sessionData.rubricProfile);
       setTranscript(lines); setLoadedSession(true); setActive(0);
     }).catch(() => {
       setTranscript([]);
@@ -120,12 +109,7 @@ export default function TranscriptPage() {
 
   useEffect(() => () => { window.speechSynthesis?.cancel(); audioRef.current?.pause(); localPlaybackUrls.current.forEach(url => URL.revokeObjectURL(url)); }, []);
 
-  const visible = useMemo(() => transcript.filter((line) => {
-    const matchesFilter = filter === "all" || line.role === filter;
-    return matchesFilter && line.text.toLowerCase().includes(query.toLowerCase());
-  }), [filter, query, transcript]);
-  const learnerCount = transcript.filter((line) => line.role === "learner").length;
-  const simpleFeedback = rubricProfile ? createSimpleFeedback(rubricProfile) : null;
+  const visible = useMemo(() => transcript.filter((line) => filter === "all" || line.role === filter), [filter, transcript]);
 
   function stopPlayback() {
     playbackRun.current += 1;
@@ -214,33 +198,20 @@ export default function TranscriptPage() {
   return (
     <main className="workspace-page transcript-page">
       <div className="workspace-heading">
-        <div><h1 id="practice-report-title">{loadedSession ? "Language Practice Report" : "Practice Review"}</h1>{loadedSession && <p className="report-session-objective">{sessionTitle}</p>}</div>
-        <div className="button-row">{reportHref && <button type="button" onClick={() => void downloadReport()} disabled={downloadingReport} className="button button-primary">{downloadingReport ? "Preparing PDF..." : "Download PDF report"}</button>}</div>
+        <div><h1 id="practice-report-title">Your Conversation, Revisited</h1></div>
+        <div className="button-row report-header-actions"><button type="button" className="button button-primary" aria-expanded={transcriptOpen} aria-controls="conversation-replay" onClick={() => setTranscriptOpen(open => !open)} disabled={loading || !transcript.length}>Transcript &amp; recordings</button>{reportHref && <button type="button" onClick={() => void downloadReport()} disabled={downloadingReport} className="button button-primary">{downloadingReport ? "Preparing PDF..." : "Download PDF report"}</button>}</div>
       </div>
 
-      {loadNote && <p className="transcript-notice" role="status">{loadNote}</p>}
-      {reportNote && <p className="transcript-notice" role="status">{reportNote}</p>}
-      {simpleFeedback && (
-        <section className="practice-reflection-report" aria-labelledby="practice-report-title">
-          <dl className="formal-report-metadata" aria-label="Session details"><div><dt>Language</dt><dd>{languagePack.pack.displayName}</dd></div><div><dt>Date</dt><dd>{sessionDate}</dd></div><div><dt>Responses</dt><dd>{learnerCount}</dd></div></dl>
-          <div className="formal-report-body">
-            <section className="formal-report-section"><h2>Observed strengths</h2><ul>{simpleFeedback.strengths.map(item => <li key={item}>{item}</li>)}</ul></section>
-            <section className="formal-report-section formal-report-action"><h2>Next practice task</h2><p>{simpleFeedback.nextStep}</p></section>
-          </div>
-        </section>
-      )}
-      {loadedSession && <nav className="report-follow-up" aria-label="Continue practising"><Link href="/shadow">Hear a fluent example <span aria-hidden="true">→</span></Link><Link href={communityHref}>Share anonymously (optional) <span aria-hidden="true">→</span></Link></nav>}
-      <details className="report-transcript-details">
-        <summary>Conversation transcript and recordings</summary>
+      <section id="conversation-replay" className="report-transcript-panel" aria-label="Conversation transcript and recordings" hidden={!transcriptOpen}>
         <div className="report-transcript-content">
         <section className="transcript-card">
           <div className="replay-toolbar">
             <button className="button button-primary" onClick={playingAll ? stopPlayback : () => void playConversation()} disabled={loading || !transcript.length}>{playingAll ? "Stop replay" : "Play full conversation"}</button>
             <div className="transcript-filters" aria-label="Filter transcript">
-              {(["all", "learner", "coach"] as TranscriptFilter[]).map((value) => <button key={value} className={filter === value ? "active" : ""} onClick={() => setFilter(value)}>{value === "all" ? "All turns" : value === "learner" ? "My responses" : "AI responses"}</button>)}
+              {(["all", "learner", "coach"] as TranscriptFilter[]).map((value) => <button key={value} className={filter === value ? "active" : ""} onClick={() => setFilter(value)}>{value === "all" ? "All turns" : value === "learner" ? "My responses" : "Maya’s responses"}</button>)}
             </div>
           </div>
-          <div className="transcript-tools"><label className="search-field"><span aria-hidden="true">Search</span><input value={query} onChange={(event) => setQuery(event.target.value)} aria-label="Search transcript" placeholder="Search transcript" /></label><span>{visible.length} of {transcript.length} turns</span></div>
+          <div className="transcript-tools"><span>{visible.length} of {transcript.length} turns</span></div>
           <div className="transcript-list">
             {visible.map((line) => {
               const originalIndex = transcript.indexOf(line);
@@ -255,12 +226,22 @@ export default function TranscriptPage() {
                 </article>
               );
             })}
-            {!visible.length && <div className="empty-transcript"><strong>{transcript.length ? "No matching turns" : "No saved conversation yet"}</strong><p>{transcript.length ? "Try another filter or search term." : "Complete a practice interview, then return here to replay your conversation."}</p></div>}
+            {!visible.length && <div className="empty-transcript"><strong>{transcript.length ? "No matching turns" : "No saved conversation yet"}</strong><p>{transcript.length ? "Try another response filter." : "Complete a practice interview, then return here to replay your conversation."}</p></div>}
           </div>
         </section>
 
         </div>
-      </details>
+      </section>
+
+      {loadNote && <p className="transcript-notice" role="status">{loadNote}</p>}
+      {reportNote && <p className="transcript-notice" role="status">{reportNote}</p>}
+      {loadedSession && <nav className="report-follow-up" aria-label="Continue practising">
+        <div className="report-next-step"><h2>Make your next practice better</h2><p>Listen to fluent examples for ideas you can use in your next conversation.</p></div>
+        <div className="report-next-actions">
+          <Link className="button button-gold report-fluent-action" href="/shadow">Examples <span aria-hidden="true">→</span></Link>
+        </div>
+      </nav>}
+
     </main>
   );
 }

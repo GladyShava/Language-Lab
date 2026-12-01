@@ -94,7 +94,6 @@ declare global {
 export default function PracticePage() {
   const [selectedPackId, setSelectedPackId] = useState<string>(defaultLanguagePackId);
   const [firstName, setFirstName] = useState("");
-  const [setupStep, setSetupStep] = useState<1 | 2 | 3>(1);
   const [readinessStep, setReadinessStep] = useState(0);
   const [sessionIdentity, setSessionIdentity] = useState<SessionPracticeIdentity | null>(null);
   const [snapshot, setSnapshot] = useState<PracticeSnapshot | null>(null);
@@ -829,17 +828,6 @@ export default function PracticePage() {
     completeSessionSetup();
   }
 
-  function advanceSessionSetup(event: FormEvent) {
-    event.preventDefault();
-    if (setupStep === 1) {
-      const sanitizedFirstName = firstName.trim().replace(/[^\p{L}\p{M}' -]/gu, "").split(/\s+/)[0].slice(0, 40);
-      if (!sanitizedFirstName) { setError("Enter the name you would like Maya to use."); return; }
-      setFirstName(sanitizedFirstName);
-    }
-    setError("");
-    setSetupStep((current) => current === 1 ? 2 : 3);
-  }
-
   async function submitResponse(ending = false, capturedBlob = recordedBlob): Promise<boolean> {
     const snapshot = snapshotRef.current;
     if (!snapshot || !capturedBlob || (!ending && (busy || isRecording || recordingFinalizing)) || submissionLock.current) return false;
@@ -962,37 +950,35 @@ export default function PracticePage() {
 
   if (!sessionIdentity) {
     return (
-      <main className="workspace-page practice-setup-page session-setup-page">
+      <main className="workspace-page practice-setup-page session-setup-page compact-setup">
         <section className="session-setup-card" aria-labelledby="session-setup-title">
           <header className="session-setup-header">
-            <span className="session-brand-marker"><i aria-hidden="true" />BEYOND HELLO</span>
-            <h1 id="session-setup-title">Set Up Your Practice</h1>
+            <h1 id="session-setup-title">Begin Your Practice</h1>
+            <p>A few quick details to personalize your conversation with Maya.</p>
           </header>
-          <div className="session-step-progress" aria-label={`Question ${setupStep} of 3`}>
-            <span>Question {setupStep} of 3</span>
-            <div aria-hidden="true">{[1, 2, 3].map((step) => <i key={step} className={step <= setupStep ? "active" : ""} />)}</div>
-          </div>
-          <form className="session-setup-form" onSubmit={setupStep === 3 ? submitSessionSetup : advanceSessionSetup}>
-            {setupStep === 1 && <label className="session-question-card session-step-panel" htmlFor="practice-first-name">
-              <span className="session-question-heading"><b aria-hidden="true">01</b>What would you like Maya to call you?</span>
-              <input id="practice-first-name" value={firstName} onChange={(event) => setFirstName(event.target.value)} maxLength={40} autoComplete="given-name" placeholder="Name Maya should use" autoFocus />
-            </label>}
-            {setupStep === 2 && <label className="session-question-card session-step-panel" htmlFor="practice-language">
-              <span className="session-question-heading"><b aria-hidden="true">02</b>What language would you like to practice?</span>
-              <select id="practice-language" value={selectedPackId} onChange={(event) => setSelectedPackId(event.target.value)} autoFocus>
+          <form className="session-setup-form" onSubmit={submitSessionSetup}>
+            <label htmlFor="practice-first-name">
+              <span>What is your first name?</span>
+              <input id="practice-first-name" value={firstName} onChange={(event) => setFirstName(event.target.value)} maxLength={40} autoComplete="given-name" placeholder="Your first name" autoFocus required />
+            </label>
+            <label htmlFor="practice-language">
+              <span>Which language would you like to practice?</span>
+              <select id="practice-language" value={selectedPackId} onChange={(event) => setSelectedPackId(event.target.value)}>
                 {languagePacks.map((definition) => <option key={definition.pack.id} value={definition.pack.id}>{definition.pack.displayName} · {definition.pack.nativeName}</option>)}
               </select>
-            </label>}
-            {setupStep === 3 && <label className="session-question-card session-duration-field session-step-panel" htmlFor="session-practice-duration">
-              <span className="session-question-heading"><b aria-hidden="true">03</b>How long would you like to practice?</span>
-              <output htmlFor="session-practice-duration">{practiceMinutes} {practiceMinutes === 1 ? "minute" : "minutes"}</output>
-              <input id="session-practice-duration" type="range" min="1" max="20" step="1" value={practiceMinutes} onChange={(event) => setPracticeMinutes(Number(event.target.value))} autoFocus />
-              <small>Choose between 1 and 20 minutes.</small>
-            </label>}
-            <button className="button button-gold session-step-action" disabled={busy || (setupStep === 1 && !firstName.trim())}>Continue</button>
+            </label>
+            <fieldset className="compact-duration">
+              <legend>How long would you like to practice?</legend>
+              <label className="duration-adjustment" htmlFor="session-practice-duration">
+                <span>Adjust duration <output htmlFor="session-practice-duration">{practiceMinutes} {practiceMinutes === 1 ? "minute" : "minutes"}</output></span>
+                <input id="session-practice-duration" type="range" min="1" max="20" step="1" value={practiceMinutes} onChange={(event) => setPracticeMinutes(Number(event.target.value))} />
+                <small>1–20 minutes</small>
+              </label>
+            </fieldset>
+            <button className="button button-gold compact-setup-action" disabled={busy || !firstName.trim()}>Continue</button>
           </form>
           {error && <p className="form-error" role="alert">{error}</p>}
-          <small className="session-privacy-note">The name you choose is used only for this practice session. No account is created.</small>
+          <small className="session-privacy-note">Your name is used only for this practice. No account needed.</small>
         </section>
       </main>
     );
@@ -1003,9 +989,9 @@ export default function PracticePage() {
       <main className="workspace-page practice-setup-page ready-start-page">
         <section className="preconversation-card" aria-labelledby="preconversation-title">
           <div className="preconversation-maya" aria-label="Maya, your AI conversation partner">
-            <span className="preconversation-avatar" aria-hidden="true">M</span>
+            <span className="preconversation-avatar" aria-hidden="true"><img src="/maya-portrait.png" alt="" /></span>
             <div>
-              <span>YOUR CONVERSATION PARTNER</span>
+              <span>YOUR AI CONVERSATION PARTNER</span>
               <strong>Maya</strong>
             </div>
           </div>
@@ -1027,13 +1013,16 @@ export default function PracticePage() {
               </div>
             </article>
             <div className="readiness-navigation">
-              {readinessStep > 0 && <button className="button button-quiet" type="button" onClick={() => setReadinessStep((current) => Math.max(0, current - 1))}>Previous</button>}
+              {readinessStep > 0 && readinessStep < readinessCards.length - 1 && <button className="button button-quiet" type="button" onClick={() => setReadinessStep((current) => Math.max(0, current - 1))}>Previous</button>}
               {readinessStep < readinessCards.length - 1 ? (
                 <button className="button button-gold readiness-next" type="button" onClick={() => setReadinessStep((current) => Math.min(readinessCards.length - 1, current + 1))}>Next</button>
               ) : (
                 <div className="preconversation-actions">
-                  <button className="button button-gold preconversation-start" type="button" onClick={() => void startPractice("full")} disabled={busy}>{busy ? "Preparing..." : "Start"}</button>
-                  <button className="button button-quiet preconversation-preview" type="button" onClick={() => void startPractice("preview")} disabled={busy}>Try one question first</button>
+                  <button className="button button-gold preconversation-start" type="button" onClick={() => void startPractice("full")} disabled={busy}><span>{busy ? "Preparing..." : "Start Conversation"}</span><span aria-hidden="true">→</span></button>
+                  <div className="readiness-secondary-actions">
+                    <button className="button button-quiet readiness-back" type="button" onClick={() => setReadinessStep((current) => Math.max(0, current - 1))}><span aria-hidden="true">←</span> Previous</button>
+                    <button className="button button-quiet preconversation-preview" type="button" onClick={() => void startPractice("preview")} disabled={busy}>Try one question first</button>
+                  </div>
                 </div>
               )}
             </div>
@@ -1067,7 +1056,7 @@ export default function PracticePage() {
         ) : (
         <section className="conversation-card" aria-label="Practice conversation">
           <div className={isPaused ? "interviewer-bar paused" : isMayaSpeaking ? "interviewer-bar speaking" : "interviewer-bar"}>
-            <span className="interviewer-avatar">M</span>
+            <span className="interviewer-avatar" aria-hidden="true"><img src="/maya-portrait.png" alt="" /></span>
             <span><strong>Maya</strong></span>
             <time className={timeExpired ? "conversation-timer expired" : "conversation-timer"} dateTime={`PT${remainingSeconds}S`} aria-live="polite">
               {timeExpired ? "Time complete" : `${String(Math.floor(remainingSeconds / 60)).padStart(2, "0")}:${String(remainingSeconds % 60).padStart(2, "0")}`}

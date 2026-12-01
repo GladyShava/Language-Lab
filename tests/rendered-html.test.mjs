@@ -177,13 +177,15 @@ test("landing page presents only the approved entry actions", async () => {
   const response = await render("/");
   assert.equal(response.status, 200);
   const html = await response.text();
-  assert.match(html, /An AI-Guided[\s\S]*Conversation Studio\./i);
+  assert.match(html, /Go beyond hello\.[\s\S]*Speak with confidence\./i);
   assert.doesNotMatch(html, /Practice now\. Avoid surprises later\./i);
   assert.match(html, /An AI-Guided Conversation Studio\./i);
   assert.match(html, /Beyond Hello/i);
   assert.match(html, /\/icons\/beyond-hello-mark\.png/i);
-  assert.match(html, /Set Up Practice/i);
-  assert.match(html, /Listen to How This Works/i);
+  assert.match(html, /Begin My Practice/i);
+  assert.doesNotMatch(html, /Conversation preview|landing-conversation-preview|landing-preview-signal/);
+  assert.match(html, /<button[^>]*class="landing-secondary-action"[^>]*>[\s\S]*How it works[\s\S]*?<\/button>/i);
+  assert.match(html, /href="\/practice"[^>]*>Begin My Practice/);
   assert.doesNotMatch(html, /Practice disclaimer/i);
   assert.doesNotMatch(html, /institution-mark/i);
   assert.match(html, /\/icons\/beyond-hello-16\.png/i);
@@ -195,19 +197,16 @@ test("practice setup is session-only and does not require an account", async () 
   const response = await render("/practice");
   assert.equal(response.status, 200);
   const html = await response.text();
-  assert.match(html, /Set Up Your Practice/i);
-  assert.match(html, /What would you like Maya to call you\?/i);
-  assert.match(html, /Question 1 of 3/i);
+  assert.match(html, /Begin Your Practice/i);
+  assert.match(html, /What is your first name\?/i);
+  assert.match(html, /Which language would you like to practice\?/i);
+  assert.match(html, /How long would you like to practice\?/i);
   assert.match(html, /Continue/i);
-  assert.doesNotMatch(html, /What language would you like to practice\?|How long would you like to practice\?|Start Conversation/i);
-  assert.doesNotMatch(html, /ASU email|Password|Surname|Native language|Class \/ cohort|Create account|Sign in to practice/i);
+  assert.doesNotMatch(html, /Question 1 of 3|ASU email|Password|Surname|Native language|Class \/ cohort|Create account|Sign in to practice/i);
+  assert.match(html, /min="1"[^>]*max="20"/);
   const source = await readFile(new URL("../app/practice/page.tsx", import.meta.url), "utf8");
-  assert.match(source, /setupStep === 1[\s\S]*What would you like Maya to call you\?/i);
-  assert.match(source, /setupStep === 2[\s\S]*What language would you like to practice\?/i);
-  assert.match(source, /setupStep === 3[\s\S]*How long would you like to practice\?/i);
-  assert.doesNotMatch(source, /onPointerUp=.*completeSessionSetup|Release the slider to continue automatically/i);
-  assert.match(source, /session-step-action[\s\S]*Continue/i);
-  assert.doesNotMatch(source, />Start Conversation</i);
+  assert.match(source, /onSubmit=\{submitSessionSetup\}/);
+  assert.doesNotMatch(source, /setupStep|advanceSessionSetup|onPointerUp=.*completeSessionSetup/);
 });
 
 test("starts an anonymous practice session with the current first name", async () => {
@@ -234,7 +233,7 @@ test("walks the student through the pre-conversation recording flow", async () =
   assert.match(source, /Instruction \$\{readinessStep \+ 1\} of \$\{readinessCards\.length\}/i);
   assert.match(source, /readinessStep < readinessCards\.length - 1[\s\S]*Next/i);
   assert.match(source, /readinessStep > 0[\s\S]*Previous/i);
-  assert.match(source, /busy \? "Preparing\.\.\." : "Start"/i);
+  assert.match(source, /busy \? "Preparing\.\.\." : "Start Conversation"/i);
   assert.match(source, /Try one question first/i);
   assert.match(source, /completeAfterResponse: ending \|\| timeExpired \|\| isQuestionPreview/i);
   assert.match(source, /Start Full Conversation/i);
@@ -272,13 +271,18 @@ test("shared navigation uses only the approved information architecture", async 
   const source = await readFile(new URL("../app/components/AppShell.tsx", import.meta.url), "utf8");
   assert.match(source, /href: "\/about"/i);
   assert.match(source, /href: "\/resources"/i);
+  for (const pathname of ["/", "/practice", "/transcript", "/shadow", "/about", "/resources", "/help", "/community", "/progress", "/resources/thunderbird-language-information"]) {
+    const response = await render(pathname);
+    assert.equal(response.status, 200, pathname);
+    assert.match(await response.text(), /<button[^>]*aria-label="Go to previous page"[^>]*>/i, pathname);
+  }
   assert.doesNotMatch(source, /href: "\/help"|label: "Help"/i);
   assert.doesNotMatch(source, /label: "Practice"|label: "Replay"|label: "Fluent Example"|label: "My Progress"|Start practice/i);
 });
 
 test("keeps core navigation and conversation controls usable on phones", async () => {
   const styles = await readFile(new URL("../app/globals.css", import.meta.url), "utf8");
-  assert.match(styles, /@media \(max-width: 680px\)[\s\S]*grid-template-columns: repeat\(2, 1fr\)/i);
+  assert.match(styles, /\.main-nav \{[^}]*grid-template-columns: repeat\(3, 1fr\)[^}]*position: fixed/i);
   assert.match(styles, /\.interviewer-bar \{[^}]*grid-template-columns: auto minmax\(0, 1fr\) auto/i);
   assert.match(styles, /\.response-composer \{[^}]*max-height: min\(52dvh, 470px\)[^}]*overflow-y: auto/i);
   assert.match(styles, /\.live-transcript p \{[^}]*max-height: 5\.5rem/i);
@@ -335,23 +339,17 @@ test("proxies Maya audio through CreateAI without returning the service token", 
   }
 });
 
-test("presents reflection as a full-width report with a checked PDF download", async () => {
-  const [source, styles] = await Promise.all([
-    readFile(new URL("../app/transcript/page.tsx", import.meta.url), "utf8"),
-    readFile(new URL("../app/globals.css", import.meta.url), "utf8"),
-  ]);
-  assert.match(source, /className="practice-reflection-report"/i);
-  assert.match(source, /Language Practice Report/i);
-  assert.match(source, /aria-label="Session details"/);
-  assert.match(source, /Observed strengths/);
-  assert.match(source, /Next practice task/);
-  assert.doesNotMatch(source, /Development Priority|Recommended Practice/);
-  assert.doesNotMatch(source, /Current coaching stage|Overall practice profile|rubricDimensionDefinitions/);
+test("keeps review focused on transcript access and direct PDF download", async () => {
+  const source = await readFile(new URL("../app/transcript/page.tsx", import.meta.url), "utf8");
+  assert.match(source, /Your Conversation, Revisited/);
+  assert.match(source, /aria-expanded=\{transcriptOpen\}/);
+  assert.match(source, /aria-controls="conversation-replay"/);
+  assert.match(source, /hidden=\{!transcriptOpen\}/);
+  assert.doesNotMatch(source, /practice-reflection-report|Observed strengths|Next practice task|Share anonymously/);
+  assert.match(source, /Make your next practice better/);
   assert.match(source, /fetch\(reportHref\)/i);
   assert.match(source, /URL\.createObjectURL/i);
   assert.match(source, /link\.download = filename/i);
-  assert.match(styles, /\.report-profile-summary[^}]*grid-template-columns/i);
-  assert.match(styles, /\.report-insight-grid[^}]*grid-template-columns/i);
 });
 
 test("builds student-specific progress from completed conversations", async () => {
