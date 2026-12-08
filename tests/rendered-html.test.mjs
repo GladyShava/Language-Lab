@@ -655,7 +655,7 @@ test("redirects mixed-language French responses and records the language-use fla
   assert.doesNotMatch(continued.turns[1].text, /j’ai entendu.*anglais/i);
 });
 
-test("accepts a recorded response when automatic transcription is unavailable", async () => {
+test("keeps the current question unchanged until a recorded response has a transcript", async () => {
   const worker = await loadWorker("recording-without-transcript");
   const startResponse = await worker.fetch(new Request("http://localhost/api/practice", {
     method: "POST",
@@ -676,14 +676,17 @@ test("accepts a recorded response when automatic transcription is unavailable", 
     }),
   }), runtimeEnv, runtimeContext);
 
-  assert.equal(response.status, 200);
-  const continued = await response.json();
-  assert.match(continued.turns[0].text, /spoken response recorded/i);
-  assert.equal(continued.turns[0].role, "learner");
-  assert.equal(continued.turns[1].role, "coach");
-  assert.doesNotMatch(continued.turns[1].text, /didn.t catch an answer/i);
-  assert.match(continued.turns[1].text, /couldn't hear.*Please try again.*tell me about yourself/i);
-  assert.doesNotMatch(continued.turns[1].text, /get to know|helpful picture|sounds important/i);
+  assert.equal(response.status, 422);
+  assert.equal((await response.json()).code, "TRANSCRIPT_REQUIRED");
+  const unchanged = await worker.fetch(new Request(`http://localhost/api/practice?sessionId=${started.snapshot.sessionId}&mode=${started.storageMode}`), runtimeEnv, runtimeContext);
+  assert.deepEqual((await unchanged.json()).snapshot.turns, started.snapshot.turns);
+
+  const placeholder = await worker.fetch(new Request("http://localhost/api/practice", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ action: "respond", sessionId: started.snapshot.sessionId, storageMode: started.storageMode, text: "[Spoken response recorded. Automatic transcript unavailable.]", hasRecording: true }),
+  }), runtimeEnv, runtimeContext);
+  assert.equal(placeholder.status, 422);
 
   const retryResponse = await worker.fetch(new Request("http://localhost/api/practice", {
     method: "POST",
@@ -696,7 +699,24 @@ test("accepts a recorded response when automatic transcription is unavailable", 
     }),
   }), runtimeEnv, runtimeContext);
   const retried = await retryResponse.json();
+  assert.equal(retryResponse.status, 200);
+  assert.equal(retried.snapshot.turns.filter(turn => turn.role === "learner").length, 1);
   assert.doesNotMatch(retried.turns[1].text, /didn.t catch an answer|describe your typical day/i);
+});
+
+test("ending saves an untranscribed response without asking the question again", async () => {
+  const worker = await loadWorker("end-untranscribed-recording");
+  const started = await startAdaptiveSession(worker);
+  const response = await worker.fetch(new Request("http://localhost/api/practice", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ action: "respond", sessionId: started.snapshot.sessionId, storageMode: started.storageMode, text: "", hasRecording: true, completeAfterResponse: true }),
+  }), runtimeEnv, runtimeContext);
+  assert.equal(response.status, 200);
+  const completed = await response.json();
+  assert.equal(completed.snapshot.status, "completed");
+  assert.match(completed.turns[0].text, /spoken response recorded/i);
+  assert.doesNotMatch(completed.turns[1].text, /couldn't hear|try again|tell me about yourself/i);
 });
 
 test("checks whether the learner answered before advancing", async () => {

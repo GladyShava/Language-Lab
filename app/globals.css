@@ -272,7 +272,6 @@ textarea:focus, input:focus { outline: 2px solid rgba(1, 121, 183, 0.22); border
 .preconversation-maya strong { color: var(--white); font-size: 2rem; }
 .preconversation-content { padding: clamp(2rem, 5vw, 4rem); display: flex; flex-direction: column; justify-content: center; }
 .preconversation-content h1 { max-width: 680px; margin-top: 0.45rem; color: var(--navy); font-size: clamp(2rem, 4vw, 3.5rem); line-height: 1.06; }
-.preconversation-summary { margin-top: 0.85rem; color: var(--twilight); font-weight: 800; }
 .readiness-progress { margin-top: 1.6rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; color: var(--twilight); font-size: var(--type-small); font-weight: 800; }
 .readiness-progress > div { display: flex; gap: 0.45rem; }
 .readiness-progress i { width: 2.5rem; height: 4px; display: block; background: var(--line); }

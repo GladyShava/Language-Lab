@@ -7,6 +7,7 @@ import { getLanguagePackDefinition, listLanguagePackDefinitions } from "@/lib/la
 import { createPracticeEstimate } from "@/lib/practice/practice-estimate";
 import { getPracticeStore, startWithAvailableStore, type PracticeSnapshot, type PracticeStorageMode } from "@/lib/practice/store";
 import { validateRecoverySnapshot } from "@/lib/practice/recovery";
+import { usableResponseText } from "@/lib/speech/response-transcript";
 
 const newTurn = (role: "coach" | "learner", text: string, sequence: number): ConversationTurn => ({
   id: crypto.randomUUID(), role, text, sequence, occurredAt: new Date().toISOString(),
@@ -90,9 +91,10 @@ export async function POST(request: Request) {
     const existingCoach = existingLearner && snapshot.turns.find(turn => turn.sequence === existingLearner.sequence + 1 && turn.role === "coach");
     if (existingLearner && existingCoach) return NextResponse.json({ snapshot, turns: [existingLearner, existingCoach], completed: snapshot.status === "completed", storageMode, rubricProfile: evaluateAdaptiveConversation(snapshot.turns, snapshot.localeTag) });
     if (snapshot.status === "completed") return NextResponse.json({ error: "This conversation is already complete." }, { status: 409 });
-    const text = String(body.text ?? "").trim();
+    const text = usableResponseText(String(body.text ?? ""));
     const hasRecording = body.hasRecording === true;
     if (!text && !hasRecording) return NextResponse.json({ error: "Record a spoken response before continuing." }, { status: 400 });
+    if (!text && body.completeAfterResponse !== true) return NextResponse.json({ error: "Your recording needs a transcript before Maya can continue. Retry transcription or type your response.", code: "TRANSCRIPT_REQUIRED" }, { status: 422 });
     if (text.length > 4000) return NextResponse.json({ error: "Keep each response under 4,000 characters." }, { status: 400 });
     const pack = getLanguagePackDefinition(snapshot.languagePackId);
     if (!pack) return NextResponse.json({ error: "Language pack is unavailable." }, { status: 409 });
