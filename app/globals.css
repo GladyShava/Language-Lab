@@ -744,6 +744,28 @@ textarea:focus, input:focus { outline: 2px solid rgba(1, 121, 183, 0.22); border
 .info-card { padding: 1.5rem; border: 1px solid var(--line); border-top: 4px solid var(--gold); background: var(--white); color: var(--ink); }
 .info-card h2 { color: var(--navy); font-size: 1.5rem; }
 .info-card p { margin-top: 0.6rem; color: var(--muted); line-height: 1.65; }
+.about-overview { margin-top: 2.5rem; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; }
+.about-inspiration { margin-top: 2.75rem; padding-top: 2.5rem; border-top: 1px solid var(--line); }
+.about-inspiration-heading { max-width: 780px; }
+.about-inspiration-heading h2 { margin-top: 0.5rem; color: var(--navy); font-size: clamp(1.8rem, 3.5vw, 2.6rem); line-height: 1.15; }
+.about-inspiration-heading p { margin-top: 0.75rem; color: var(--muted); line-height: 1.65; }
+.about-story { margin-top: 1.75rem; display: grid; grid-template-columns: minmax(180px, 240px) minmax(0, 1fr); gap: clamp(1.5rem, 4vw, 3rem); align-items: start; }
+.about-story-photo { width: 100%; max-width: 240px; margin: 0; }
+/* Frame the portrait within the supplied event artwork, keeping the source intact. */
+.about-portrait-frame { position: relative; aspect-ratio: 485 / 688; overflow: hidden; background: var(--soft); }
+.about-portrait-frame .about-portrait-image { position: absolute; top: calc(-53 / 688 * 100%); left: calc(-1201 / 485 * 100%); width: calc(1920 / 485 * 100%); max-width: none; height: auto; }
+.about-story-photo figcaption { margin-top: 0.65rem; color: var(--muted); font-size: var(--type-small); }
+.about-story-photo figcaption a { text-decoration: underline; text-underline-offset: 0.2em; }
+.about-story-copy { min-width: 0; }
+.about-story-copy h3 { color: var(--navy); font-size: 1.4rem; }
+.about-story-role { margin-top: 0.25rem; color: var(--muted); font-size: var(--type-small); }
+.about-story blockquote { margin: 1.25rem 0; padding-left: 1.25rem; border-left: 4px solid var(--gold); }
+.about-story blockquote p { color: var(--navy); font-size: clamp(1.05rem, 1.8vw, 1.2rem); line-height: 1.8; }
+.about-story-source { color: var(--twilight); font-size: var(--type-small); text-decoration: underline; text-underline-offset: 0.2em; }
+@media (max-width: 640px) {
+  .about-overview { grid-template-columns: 1fr; }
+  .about-story { grid-template-columns: 1fr; }
+}
 .info-link span { margin-top: 1rem; display: inline-block; color: var(--twilight); font-weight: 800; }
 .resource-actions { margin-top: 1.25rem; display: flex; flex-wrap: wrap; gap: 0.7rem; }
 .resource-actions .button { min-height: 44px; padding: 0.65rem 1rem; }
