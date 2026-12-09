@@ -54,6 +54,10 @@ export default function LandingPage() {
               <span aria-hidden="true">▶</span> How it works
             </button>
           </div>
+          <p className="landing-inspiration">
+            Inspired by <Link href="/about#about-inspiration-title">Ken Valvur&apos;s story</Link>.
+            {" "}Built for the possibilities a new language can open.
+          </p>
         </div>
       </section>
 

@@ -747,7 +747,7 @@ textarea:focus, input:focus { outline: 2px solid rgba(1, 121, 183, 0.22); border
 .about-overview { margin-top: 2.5rem; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; }
 .about-inspiration { margin-top: 2.75rem; padding-top: 2.5rem; border-top: 1px solid var(--line); }
 .about-inspiration-heading { max-width: 780px; }
-.about-inspiration-heading h2 { margin-top: 0.5rem; color: var(--navy); font-size: clamp(1.8rem, 3.5vw, 2.6rem); line-height: 1.15; }
+.about-inspiration-heading h2 { margin-top: 0.5rem; color: var(--navy); font-size: clamp(1.8rem, 3.5vw, 2.6rem); line-height: 1.15; scroll-margin-top: 9rem; }
 .about-inspiration-heading p { margin-top: 0.75rem; color: var(--muted); line-height: 1.65; }
 .about-story { margin-top: 1.75rem; display: grid; grid-template-columns: minmax(180px, 240px) minmax(0, 1fr); gap: clamp(1.5rem, 4vw, 3rem); align-items: start; }
 .about-story-photo { width: 100%; max-width: 240px; margin: 0; }
@@ -808,6 +808,9 @@ textarea:focus, input:focus { outline: 2px solid rgba(1, 121, 183, 0.22); border
 .landing-copy h1 > span { display: block; }
 .landing-intro { max-width: 450px; margin-top: clamp(1.35rem, 3vh, 2rem); color: #edf3f8; font-size: clamp(1rem, 1.25vw, 1.16rem); font-weight: 400; line-height: 1.65; }
 .landing-actions { margin-top: clamp(1.5rem, 3.5vh, 2.35rem); display: flex; flex-wrap: wrap; gap: 0.85rem; }
+.landing-inspiration { max-width: 46ch; margin-top: 1.4rem; color: #d3dfed; font-size: 0.9rem; line-height: 1.65; }
+.landing-inspiration a { color: var(--gold); text-decoration: underline; text-underline-offset: 0.2em; }
+.landing-inspiration a:hover, .landing-inspiration a:focus-visible { color: var(--white); }
 .landing-primary-action, .landing-secondary-action { min-height: 52px; padding: 0.82rem 1.25rem; display: inline-flex; align-items: center; justify-content: center; gap: 0.55rem; border: 1px solid; border-radius: var(--radius); font: inherit; font-size: var(--type-base); font-weight: 850; cursor: pointer; transition: transform 160ms ease, background 160ms ease, border-color 160ms ease; }
 .landing-primary-action { min-height: 56px; padding-inline: 1.45rem; border-color: #d99f00; border-radius: 7px; background: var(--gold); color: var(--navy-deep); box-shadow: 0 7px 18px rgba(0,31,66,0.3), inset 0 -3px 0 rgba(166,111,0,0.2); }
 .landing-secondary-action { border-color: transparent; background: transparent; color: var(--white); }
