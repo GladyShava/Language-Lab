@@ -1,8 +1,8 @@
 import Link from "next/link";
 
 const helpSteps = [
-  ["Set up practice", "Select Set Up Practice, enter your first name, choose a language and duration, then continue to Maya."],
-  ["Respond", "Listen to Maya. After the preparation countdown and beep, speak naturally. Select Send Response when you finish."],
+  ["Set up practice", "Select Set Up Practice, enter your first name, choose a language, duration, and pace, then continue to Maya."],
+  ["Respond", "Listen to Maya. Slow gives you 10 seconds to prepare, Medium gives you 5 seconds, and Fast has no preparation countdown. Speak after the beep, then select Send Response when you finish."],
   ["Listen again", "Use Listen again beneath Maya’s question whenever you need to hear it another time."],
   ["Show the words", "Use Show words if you need to read Maya’s question."],
   ["Replay", "After completing a conversation, use Review conversation to replay the full exchange or individual responses."],

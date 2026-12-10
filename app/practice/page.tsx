@@ -11,27 +11,9 @@ import { loadBrowserVoices, selectMayaVoice } from "@/lib/speech/browser-voice";
 import { createSpeechCapture, type SpeechRecognitionLike } from "@/lib/speech/recognition";
 import { resolveResponseTranscript, usableResponseText } from "@/lib/speech/response-transcript";
 import { createMicrophoneRecording, microphoneErrorMessage } from "@/lib/speech/recording";
+import { normalizePracticePace, practicePaces, preparationSecondsFor, schedulePreparationStep, type PracticePace } from "@/lib/practice/pace";
 
 const languagePacks = listLanguagePackDefinitions();
-
-const readinessCards = [
-  {
-    title: "Start and listen",
-    description: "Select Start. Maya will ask the first question. Listen until she finishes speaking.",
-  },
-  {
-    title: "Take 10 seconds to prepare",
-    description: "After Maya finishes, a 10-second timer will begin. Use this time to think about your answer.",
-  },
-  {
-    title: "Speak after the beep",
-    description: "When the timer reaches zero, you will hear a beep. Start speaking—recording begins automatically.",
-  },
-  {
-    title: "Send your response",
-    description: "When you finish speaking, select Send Response. Maya will listen and continue the conversation.",
-  },
-] as const;
 
 interface PracticeSnapshot {
   sessionId: string;
@@ -88,10 +70,11 @@ export default function PracticePage() {
   const [recordedPreviewUrl, setRecordedPreviewUrl] = useState("");
   const [voiceDetected, setVoiceDetected] = useState(false);
   const [transcriptNeedsReview, setTranscriptNeedsReview] = useState(false);
-  const [voiceNotice, setVoiceNotice] = useState("Recording starts automatically after the preparation countdown.");
+  const [voiceNotice, setVoiceNotice] = useState("Your microphone will connect automatically. Begin speaking after the beep.");
   const [playbackUrls, setPlaybackUrls] = useState<Record<string, string>>({});
   const [countdown, setCountdown] = useState<number | null>(null);
   const [practiceMinutes, setPracticeMinutes] = useState(5);
+  const [practicePace, setPracticePace] = useState<PracticePace>("slow");
   const [remainingSeconds, setRemainingSeconds] = useState(5 * 60);
   const [timeExpired, setTimeExpired] = useState(false);
   const [recordingFinalizing, setRecordingFinalizing] = useState(false);
@@ -139,7 +122,7 @@ export default function PracticePage() {
   function rememberSnapshot(next: PracticeSnapshot, mode = storageMode, pendingResponse?: string) {
     snapshotRef.current = next;
     setSnapshot(next);
-    if (!savePracticeBackup({ snapshot: next, mode, firstName: sessionIdentity?.firstName, participantKey: sessionIdentity?.participantKey, practiceMinutes, remainingSeconds, pendingResponse, pendingResponseId: pendingResponse ? responseAttemptId.current : undefined })) {
+    if (!savePracticeBackup({ snapshot: next, mode, firstName: sessionIdentity?.firstName, participantKey: sessionIdentity?.participantKey, practiceMinutes, practicePace, remainingSeconds, pendingResponse, pendingResponseId: pendingResponse ? responseAttemptId.current : undefined })) {
       setRecordingSaveError("This browser could not save a recovery copy. Keep this tab open until you download your report.");
     }
   }
@@ -147,36 +130,58 @@ export default function PracticePage() {
   useEffect(() => {
     const backup = readPracticeBackup();
     if (!backup || backup.snapshot.status === "completed") return;
+    let active = true;
+    const recoveredPace = normalizePracticePace(backup.practicePace);
+    const recoveredDelay = preparationSecondsFor(recoveredPace);
     snapshotRef.current = backup.snapshot;
     setSnapshot(backup.snapshot); setStorageMode(backup.mode);
     setSessionIdentity({ firstName: backup.firstName ?? "there", participantKey: backup.participantKey ?? crypto.randomUUID() });
     setSelectedPackId(backup.snapshot.languagePackId);
     setPracticeMinutes(backup.practiceMinutes ?? 5); setRemainingSeconds(backup.remainingSeconds ?? 300);
+    setPracticePace(recoveredPace);
     setMayaVoiceMode(typeof window.Audio !== "undefined" ? "api" : "text");
-    pausedRef.current = true; setIsPaused(true); setCanRecord(true); setPreparationSeconds(10);
+    pausedRef.current = true; setIsPaused(true); setCanRecord(true);
+    setPreparationSeconds(backup.pendingResponse ? null : recoveredDelay);
     setRevealedCoachTurns(backup.snapshot.turns.filter(turn => turn.role === "coach").map(turn => turn.id));
     if (backup.pendingResponse) {
+      setRecordingFinalizing(true);
       responseAttemptId.current = backup.pendingResponseId;
       updateResponse(usableResponseText(backup.pendingResponse));
       browserTranscriptIncomplete.current = !usableResponseText(backup.pendingResponse);
       setTranscriptNeedsReview(!usableResponseText(backup.pendingResponse));
       void readLocalRecording(backup.snapshot.sessionId, "pending").then(blob => {
-        if (!blob) return;
+        if (!active || finishing.current) return;
+        if (!blob) { setPreparationSeconds(recoveredDelay); return; }
         lastRecordedBlob.current = blob; setRecordedBlob(blob); setVoiceDetected(true);
         setRecordedPreviewUrl(URL.createObjectURL(blob)); setPreparationSeconds(null);
-      }).catch(() => undefined);
+      }).catch(() => { if (active && !finishing.current) setPreparationSeconds(recoveredDelay); })
+        .finally(() => { if (active) setRecordingFinalizing(false); });
     }
     setError("Your conversation was recovered on this device. Resume when you are ready, or end it to view your report.");
+    return () => { active = false; };
   }, []);
 
   useEffect(() => {
     const current = snapshotRef.current;
-    if (!current) return;
+    // Wait for recovered setup state before rewriting its saved settings.
+    if (!current || !sessionIdentity) return;
     const previous = readPracticeBackup(current.sessionId);
-    savePracticeBackup({ ...previous, snapshot: current, mode: storageMode, firstName: sessionIdentity?.firstName, participantKey: sessionIdentity?.participantKey, practiceMinutes, remainingSeconds });
-  }, [remainingSeconds, practiceMinutes, storageMode, sessionIdentity]);
+    savePracticeBackup({ ...previous, snapshot: current, mode: storageMode, firstName: sessionIdentity?.firstName, participantKey: sessionIdentity?.participantKey, practiceMinutes, practicePace, remainingSeconds });
+  }, [remainingSeconds, practiceMinutes, practicePace, storageMode, sessionIdentity]);
 
   const selectedPack = languagePacks.find((definition) => definition.pack.id === selectedPackId) ?? languagePacks[0];
+  const preparationDelay = preparationSecondsFor(practicePace);
+  const readinessCards = [
+    { title: "Start and listen", description: "Select Start. Maya will ask the first question. Listen until she finishes speaking." },
+    {
+      title: preparationDelay === 0 ? "Answer right after Maya" : `Take ${preparationDelay} seconds to prepare`,
+      description: preparationDelay === 0
+        ? "Fast pace has no preparation countdown. After Maya finishes her question, your microphone will connect and you will hear the beep."
+        : `After Maya finishes, a ${preparationDelay}-second timer will begin. Use this time to think about your answer.`,
+    },
+    { title: "Speak after the beep", description: "When you hear the beep, start speaking—recording begins automatically." },
+    { title: "Send your response", description: "When you finish speaking, select Send Response. Maya will listen and continue the conversation." },
+  ];
   const turnState = isPaused
     ? { label: "Paused", title: "Conversation paused", detail: "Select Resume Conversation when you are ready to continue." }
     : processingStage === "transcribing-response"
@@ -191,7 +196,7 @@ export default function PracticePage() {
     ? { label: "Connecting", title: "Connecting your microphone", detail: "If your browser asks, allow microphone access to begin recording." }
     : microphoneRetryAvailable
     ? { label: "Action needed", title: "Microphone access is needed", detail: "Allow microphone access, then select Try Microphone Again." }
-    : preparationSeconds !== null
+    : preparationSeconds !== null && preparationSeconds > 0
     ? { label: "Prepare", title: `Recording starts in ${preparationSeconds} seconds`, detail: "Think about your answer. Begin speaking after the beep." }
     : !canRecord && !recordedBlob
     ? { label: "Listen", title: isMayaSpeaking ? "Maya is speaking" : "Wait for the beep", detail: "Recording will unlock when Maya finishes her question." }
@@ -221,15 +226,20 @@ export default function PracticePage() {
     return () => window.clearTimeout(timer);
   }, [recordedBlob, recordingFinalizing, isRecording, busy, response, isPaused]);
   useEffect(() => {
-    if (preparationSeconds === null || isPaused || completed || finishing.current) return;
-    if (preparationSeconds > 0) {
-      const timer = window.setTimeout(() => { if (!pausedRef.current && !finishing.current) setPreparationSeconds((current) => current === null ? null : current - 1); }, 1000);
-      return () => window.clearTimeout(timer);
-    }
-    if (preparationTriggered.current) return;
-    preparationTriggered.current = true;
-    setPreparationSeconds(null);
-    if (!preparationCancelled.current && !finishing.current) void startRecording();
+    if (preparationSeconds === null || completed || finishing.current) return;
+    return schedulePreparationStep({
+      remainingSeconds: preparationSeconds,
+      paused: isPaused,
+      onTick: (next) => {
+        if (!pausedRef.current && !finishing.current) setPreparationSeconds((current) => current === null ? null : next);
+      },
+      onReady: () => {
+        if (preparationTriggered.current || pausedRef.current || preparationCancelled.current || finishing.current) return;
+        preparationTriggered.current = true;
+        setPreparationSeconds(null);
+        void startRecording();
+      },
+    });
   }, [preparationSeconds, isPaused, completed]);
   useEffect(() => {
     if (!snapshot || completed || countdown !== null || timeExpired || isPaused) return;
@@ -289,7 +299,7 @@ export default function PracticePage() {
     setVoiceDetected(false);
     setTranscriptNeedsReview(false);
     browserTranscriptIncomplete.current = false;
-    setVoiceNotice("Recording starts automatically after the preparation countdown.");
+    setVoiceNotice("Your microphone will connect automatically. Begin speaking after the beep.");
   }
 
   function playCompletionClap() {
@@ -335,7 +345,7 @@ export default function PracticePage() {
     setCanRecord(true);
     preparationTriggered.current = false;
     preparationCancelled.current = false;
-    setPreparationSeconds(10);
+    setPreparationSeconds(preparationDelay);
   }
 
   async function playRecordingStartBeep() {
@@ -929,6 +939,18 @@ export default function PracticePage() {
                 <small>1–20 minutes</small>
               </label>
             </fieldset>
+            <fieldset className="practice-pace" aria-describedby="practice-pace-hint">
+              <legend>How fast would you like to practice?</legend>
+              <div className="pace-options">
+                {practicePaces.map((pace) => (
+                  <label className="pace-option" htmlFor={`practice-pace-${pace.value}`} key={pace.value}>
+                    <input id={`practice-pace-${pace.value}`} type="radio" name="practice-pace" value={pace.value} aria-label={`${pace.label}, ${pace.preparationSeconds === 0 ? "no preparation countdown" : `${pace.preparationSeconds} seconds to prepare`}`} checked={practicePace === pace.value} onChange={() => setPracticePace(pace.value)} />
+                    <span><strong>{pace.label}</strong><small>{pace.preparationSeconds === 0 ? "No wait" : `${pace.preparationSeconds} sec`}</small></span>
+                  </label>
+                ))}
+              </div>
+              <p id="practice-pace-hint">Preparation time after each question.</p>
+            </fieldset>
             <button className="button button-gold compact-setup-action" disabled={busy || !firstName.trim()}>Continue</button>
           </form>
           {error && <p className="form-error" role="alert">{error}</p>}
@@ -1050,12 +1072,12 @@ export default function PracticePage() {
                 <span className={recordedBlob && !voiceDetected || microphoneRetryAvailable ? "turn-state attention" : "turn-state"}>{turnState.label}</span>
                 <div><strong>{turnState.title}</strong><p>{turnState.detail}</p></div>
               </div>
-              <div className={isRecording ? "voice-capture voice-first-capture recording" : preparationSeconds !== null ? "voice-capture voice-first-capture preparing" : "voice-capture voice-first-capture"}>
+              <div className={isRecording ? "voice-capture voice-first-capture recording" : preparationSeconds !== null && preparationSeconds > 0 ? "voice-capture voice-first-capture preparing" : "voice-capture voice-first-capture"}>
                 <button type="button" className={isRecording ? "record-button active" : "record-button"} onClick={isRecording ? stopRecording : microphoneRetryAvailable ? () => void startRecording() : undefined} disabled={isPaused || busy || microphoneStarting || (!isRecording && !microphoneRetryAvailable)}>
                   <span className="microphone-mark" aria-hidden="true">{isRecording ? "■" : "●"}</span>
-                  <span>{isRecording ? "Send Response" : microphoneStarting ? "Connecting microphone…" : microphoneRetryAvailable ? "Try Microphone Again" : preparationSeconds !== null ? `Starting in ${preparationSeconds}` : recordedBlob ? busy ? "Sending response" : "Response recorded" : "Waiting for Maya"}</span>
+                  <span>{isRecording ? "Send Response" : microphoneStarting ? "Connecting microphone…" : microphoneRetryAvailable ? "Try Microphone Again" : preparationSeconds !== null && preparationSeconds > 0 ? `Starting in ${preparationSeconds}` : preparationSeconds === 0 ? isPaused ? "Ready to resume" : "Getting ready…" : recordedBlob ? busy ? "Sending response" : "Response recorded" : "Waiting for Maya"}</span>
                 </button>
-                {preparationSeconds !== null && <div className="recording-preparation" role="timer" aria-live="assertive"><strong>{preparationSeconds}</strong><span>Prepare your answer<small>Recording begins after the beep.</small></span></div>}
+                {preparationSeconds !== null && preparationSeconds > 0 && <div className="recording-preparation" role="timer" aria-live="assertive"><strong>{preparationSeconds}</strong><span>Prepare your answer<small>Recording begins after the beep.</small></span></div>}
                 {recordedPreviewUrl && !isRecording && <div className="voice-preview"><audio controls src={recordedPreviewUrl} /></div>}
                 <label className="save-voice-toggle"><input type="checkbox" checked={recordingConsent} onChange={(event) => setRecordingConsent(event.target.checked)} disabled={busy} /><span>Keep my voice recording for replay</span></label>
               </div>

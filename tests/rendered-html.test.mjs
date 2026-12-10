@@ -201,6 +201,11 @@ test("practice setup is session-only and does not require an account", async () 
   assert.match(html, /What is your first name\?/i);
   assert.match(html, /Which language would you like to practice\?/i);
   assert.match(html, /How long would you like to practice\?/i);
+  assert.match(html, /How fast would you like to practice\?/i);
+  for (const pace of ["slow", "medium", "fast"]) assert.match(html, new RegExp(`type="radio"[^>]*value="${pace}"|value="${pace}"[^>]*type="radio"`));
+  assert.match(html, /10 seconds/);
+  assert.match(html, /5 seconds/);
+  assert.match(html, /No wait/);
   assert.match(html, /Continue/i);
   assert.doesNotMatch(html, /Question 1 of 3|ASU email|Password|Surname|Native language|Class \/ cohort|Create account|Sign in to practice/i);
   assert.match(html, /min="1"[^>]*max="20"/);
@@ -227,8 +232,9 @@ test("starts an anonymous practice session with the current first name", async (
 test("walks the student through the pre-conversation recording flow", async () => {
   const source = await readFile(new URL("../app/practice/page.tsx", import.meta.url), "utf8");
   assert.match(source, /here&apos;s how your conversation will work/i);
-  assert.match(source, /After Maya finishes, a 10-second timer will begin/i);
-  assert.match(source, /hear a beep\. Start speaking—recording begins automatically/i);
+  assert.match(source, /After Maya finishes, a \$\{preparationDelay\}-second timer will begin/i);
+  assert.match(source, /Fast pace has no preparation countdown/i);
+  assert.match(source, /When you hear the beep, start speaking—recording begins automatically/i);
   assert.match(source, /When you finish speaking, select Send Response/i);
   assert.match(source, /Instruction \$\{readinessStep \+ 1\} of \$\{readinessCards\.length\}/i);
   assert.match(source, /readinessStep < readinessCards\.length - 1[\s\S]*Next/i);

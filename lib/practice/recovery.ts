@@ -1,5 +1,6 @@
 import { getLanguagePackDefinition } from "@/lib/language-packs/registry";
 import type { PracticeSnapshot, PracticeStorageMode } from "./store";
+import { normalizePracticePace, type PracticePace } from "./pace";
 
 // Browser recovery is limited to anonymous practice, never persisted D1 records.
 export function validateRecoverySnapshot(value: unknown, sessionId?: string): PracticeSnapshot | null {
@@ -25,6 +26,7 @@ export interface PracticeBackup {
   firstName?: string;
   participantKey?: string;
   practiceMinutes?: number;
+  practicePace?: PracticePace;
   remainingSeconds?: number;
   pendingResponse?: string;
   pendingResponseId?: string;
@@ -42,6 +44,6 @@ export function readPracticeBackup(sessionId?: string): PracticeBackup | null {
   try {
     const id = sessionId ?? JSON.parse(localStorage.getItem("opi_last_session") ?? "{}").sessionId;
     const backup = JSON.parse(localStorage.getItem(`opi_session_${id}`) ?? "null") as PracticeBackup | null;
-    return backup && validateRecoverySnapshot(backup.snapshot, id) ? backup : null;
+    return backup && validateRecoverySnapshot(backup.snapshot, id) ? { ...backup, practicePace: normalizePracticePace(backup.practicePace) } : null;
   } catch { return null; }
 }

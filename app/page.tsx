@@ -71,7 +71,7 @@ export default function LandingPage() {
             <h2 id="tutorial-title">How the studio works</h2>
             <p>Listen to the short introduction, then begin when you are ready.</p>
             <div className="tutorial-media-slot">
-              <audio controls preload="metadata" src="/audio/platform-introduction.mp3?v=20261009-recovery">
+              <audio controls preload="metadata" src="/audio/platform-introduction.mp3?v=20261210-pace">
                 Your browser does not support audio playback.
               </audio>
             </div>
