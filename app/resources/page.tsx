@@ -20,7 +20,7 @@ const asuLanguageResources = [
 
 export default function ResourcesPage() {
   return (
-    <main className="workspace-page info-page">
+    <main className="workspace-page info-page resources-page">
       <section className="info-hero">
         <span className="eyebrow">RESOURCES</span>
         <h1>Continue your speaking practice.</h1>
@@ -28,13 +28,13 @@ export default function ResourcesPage() {
       </section>
 
       <div className="info-grid">
-        <Link className="info-card info-link" href="/shadow">
+        <Link className="info-card info-link resource-examples" href="/shadow">
           <h2>Fluent examples</h2>
           <p>Hear a clear model response and practice it in smaller sections.</p>
           <span>Open fluent examples →</span>
         </Link>
 
-        <section className="info-card">
+        <section className="info-card resource-requirements">
           <h2>Thunderbird language information</h2>
           <p>View the Thunderbird Second Language Proficiency Requirements information sheet.</p>
           <div className="resource-actions">
@@ -43,7 +43,7 @@ export default function ResourcesPage() {
           </div>
         </section>
 
-        <section className="info-card">
+        <section className="info-card resource-support">
           <h2>ASU language resources</h2>
           <div className="official-resource-list">
             {asuLanguageResources.map((resource) => (
