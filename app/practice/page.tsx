@@ -915,12 +915,30 @@ export default function PracticePage() {
   if (!sessionIdentity) {
     return (
       <main className="workspace-page practice-setup-page session-setup-page compact-setup">
-        <section className="session-setup-card" aria-labelledby="session-setup-title">
+        <section className="session-setup-card practice-studio" aria-labelledby="session-setup-title">
+          <aside className="practice-studio-intro" aria-labelledby="practice-studio-title">
+            <div>
+              <span className="eyebrow">YOUR CONVERSATION STUDIO</span>
+              <h2 id="practice-studio-title">Find your voice.<em>One conversation at a time.</em></h2>
+              <p className="practice-studio-invitation">A little practice can open a world of possibility.</p>
+            </div>
+            <div className="practice-studio-partner">
+              <span className="practice-studio-portrait" aria-hidden="true" />
+              <p><span>YOUR AI CONVERSATION PARTNER</span><strong>Maya</strong></p>
+            </div>
+            <ol className="practice-studio-path" aria-label="Your practice journey">
+              <li><span>01</span>Make it yours</li>
+              <li><span>02</span>Have a conversation</li>
+              <li><span>03</span>Listen back and grow</li>
+            </ol>
+          </aside>
+          <div className="practice-studio-controls">
           <header className="session-setup-header">
             <h1 id="session-setup-title">Begin Your Practice</h1>
             <p>A few quick details to personalize your conversation with Maya.</p>
           </header>
           <form className="session-setup-form" onSubmit={submitSessionSetup}>
+            <div className="setup-identity-fields">
             <label htmlFor="practice-first-name">
               <span>What is your first name?</span>
               <input id="practice-first-name" value={firstName} onChange={(event) => setFirstName(event.target.value)} maxLength={40} autoComplete="given-name" placeholder="Your first name" autoFocus required />
@@ -931,6 +949,7 @@ export default function PracticePage() {
                 {languagePacks.map((definition) => <option key={definition.pack.id} value={definition.pack.id}>{definition.pack.displayName} · {definition.pack.nativeName}</option>)}
               </select>
             </label>
+            </div>
             <fieldset className="compact-duration">
               <legend>How long would you like to practice?</legend>
               <label className="duration-adjustment" htmlFor="session-practice-duration">
@@ -955,6 +974,7 @@ export default function PracticePage() {
           </form>
           {error && <p className="form-error" role="alert">{error}</p>}
           <small className="session-privacy-note">Your name is used only for this practice. No account needed.</small>
+          </div>
         </section>
       </main>
     );

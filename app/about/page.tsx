@@ -6,7 +6,7 @@ const kenEventUrl = "https://t-birdconnect.com/events/55051";
 export default function AboutPage() {
   return (
     <main className="workspace-page info-page about-page">
-      <section className="info-hero">
+      <section className="info-hero editorial-hero">
         <span className="eyebrow">ABOUT</span>
         <h1>Conversation practice <span>without the pressure.</span></h1>
         <p>Beyond Hello is an AI-guided conversation studio developed through the Thunderbird AI Hatchery. It gives learners a focused place to speak, listen, replay, and reflect before a live language conversation.</p>
@@ -14,10 +14,12 @@ export default function AboutPage() {
 
       <div className="about-overview">
         <section className="info-card about-builder-card">
+          <span className="editorial-section-number" aria-hidden="true">01</span>
           <h2>Built by Glady Shava</h2>
           <p>Glady is an industrial and manufacturing engineer from Zimbabwe and a member of the Thunderbird AI Hatchery.</p>
         </section>
         <section className="info-card about-purpose-card">
+          <span className="editorial-section-number" aria-hidden="true">02</span>
           <h2>What this tool is</h2>
           <p>A practice environment for building comfort with spontaneous speaking. It offers descriptive coaching guidance, not an official proficiency rating, certification, pass/fail result, or readiness decision.</p>
         </section>

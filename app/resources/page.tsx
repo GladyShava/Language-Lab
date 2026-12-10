@@ -21,20 +21,22 @@ const asuLanguageResources = [
 export default function ResourcesPage() {
   return (
     <main className="workspace-page info-page resources-page">
-      <section className="info-hero">
+      <section className="info-hero editorial-hero">
         <span className="eyebrow">RESOURCES</span>
-        <h1>Continue your speaking practice.</h1>
+        <h1>Continue your <span>speaking practice.</span></h1>
         <p>Use the resources available in Beyond Hello today.</p>
       </section>
 
       <div className="info-grid">
         <Link className="info-card info-link resource-examples" href="/shadow">
+          <span className="resource-number" aria-hidden="true">01</span>
           <h2>Fluent examples</h2>
           <p>Hear a clear model response and practice it in smaller sections.</p>
-          <span>Open fluent examples →</span>
+          <span className="resource-open">Open fluent examples →</span>
         </Link>
 
         <section className="info-card resource-requirements">
+          <span className="resource-number" aria-hidden="true">02</span>
           <h2>Thunderbird language information</h2>
           <p>View the Thunderbird Second Language Proficiency Requirements information sheet.</p>
           <div className="resource-actions">
@@ -44,7 +46,7 @@ export default function ResourcesPage() {
         </section>
 
         <section className="info-card resource-support">
-          <h2>ASU language resources</h2>
+          <div className="resource-support-heading"><span className="resource-number" aria-hidden="true">03</span><h2>ASU language resources</h2></div>
           <div className="official-resource-list">
             {asuLanguageResources.map((resource) => (
               <a key={resource.href} href={resource.href} target="_blank" rel="noreferrer">

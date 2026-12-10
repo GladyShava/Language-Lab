@@ -25,7 +25,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const isResourcesPage = pathname.startsWith("/resources");
   const hideFooter = isLandingPage || isResourcesPage || pathname === "/about" || pathname === "/practice";
   return (
-    <div className="app-frame">
+    <div className="app-frame studio-app">
       <div className="brand-bar" />
       <header className="site-header">
         <Link href="/" className={`brand-lockup${isLandingPage ? " landing-brand-lockup" : ""}`} aria-label={`${TEMPORARY_PRODUCT_NAME} home`}>

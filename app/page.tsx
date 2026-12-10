@@ -37,9 +37,8 @@ export default function LandingPage() {
   }, [tutorialOpen]);
 
   return (
-    <main className="landing-page">
+    <main className="landing-page studio-landing">
       <section className="landing-hero" aria-labelledby="landing-title">
-        <div className="landing-background-visual" aria-hidden="true" />
         <div className="landing-copy">
           <p className="landing-kicker">{TEMPORARY_PRODUCT_NAME}</p>
           <h1 id="landing-title"><span>Go beyond hello.</span><span>Speak with confidence.</span></h1>
@@ -58,6 +57,9 @@ export default function LandingPage() {
             Inspired by <Link href="/about#about-inspiration-title">Ken Valvur&apos;s story</Link>.
             {" "}Built for the possibilities a new language can open.
           </p>
+        </div>
+        <div className="landing-photo" role="img" aria-label="Two people having a conversation">
+          <div className="landing-background-visual" aria-hidden="true" />
         </div>
       </section>
 

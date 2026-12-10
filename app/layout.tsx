@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import "./studio.css";
+import "./editorial-pages.css";
 import { AppShell } from "./components/AppShell";
 import { PRODUCT_DESCRIPTOR } from "../lib/brand";
 
