@@ -1,6 +1,8 @@
-/* Editorial pages: existing stories and resources, with a stronger visual hierarchy. */
+/* Expressive editorial pages: bright color blocks, clear type, and existing content. */
 .about-page.info-page,
 .resources-page.info-page {
+  --editorial-cobalt: var(--studio-cobalt, #2459ed);
+  --editorial-coral: var(--studio-coral, #ff8067);
   width: min(1240px, 100%);
   padding-top: clamp(2.5rem, 6vw, 5rem);
   padding-bottom: clamp(3rem, 7vw, 6rem);
@@ -18,7 +20,11 @@
 .about-page .editorial-hero > .eyebrow,
 .resources-page .editorial-hero > .eyebrow {
   grid-column: 1 / -1;
+  justify-self: start;
   margin-bottom: 1.1rem;
+  padding: .35rem .7rem;
+  border-radius: 999px;
+  background: var(--gold);
   color: var(--navy);
   font-size: .7rem;
   letter-spacing: .2em;
@@ -28,16 +34,16 @@
   max-width: 15ch;
   margin: 0;
   color: var(--navy);
-  font-family: var(--font-display, Georgia, serif);
+  font-family: var(--font-body, Arial, sans-serif);
   font-size: clamp(2.7rem, 5vw, 4.2rem);
-  font-weight: 400;
+  font-weight: 800;
   letter-spacing: -.04em;
   line-height: 1.06;
 }
 .about-page .editorial-hero h1 span,
 .resources-page .editorial-hero h1 span {
-  color: var(--navy);
-  font-style: italic;
+  color: var(--editorial-cobalt);
+  font-style: normal;
   text-decoration: underline;
   text-decoration-color: var(--gold);
   text-decoration-thickness: .075em;
@@ -61,25 +67,29 @@
   position: relative;
   padding: 1.4rem 0 0;
   border: 0;
-  border-top: 2px solid var(--navy);
+  border-top: 3px solid var(--editorial-cobalt);
   border-radius: 0;
   background: transparent;
   box-shadow: none;
 }
+.about-page .about-overview .about-purpose-card { border-top-color: var(--editorial-coral); }
 .about-page .editorial-section-number {
-  display: block;
-  margin-bottom: .8rem;
-  color: #6c5b2d;
-  font-size: .7rem;
-  font-weight: 700;
+  display: inline-block;
+  margin-bottom: 1rem;
+  padding: .35rem .7rem;
+  border-radius: 14px 4px 14px 4px;
+  background: var(--gold);
+  color: var(--navy);
+  font-size: 1rem;
+  font-weight: 800;
   letter-spacing: .12em;
 }
 .about-page .about-overview .info-card h2 {
   margin-bottom: .65rem;
   color: var(--navy);
-  font-family: var(--font-display, Georgia, serif);
-  font-size: clamp(1.5rem, 2.4vw, 1.9rem);
-  font-weight: 400;
+  font-family: var(--font-body, Arial, sans-serif);
+  font-size: clamp(1.4rem, 2.4vw, 1.75rem);
+  font-weight: 750;
   letter-spacing: -.02em;
 }
 .about-page .about-overview .info-card p {
@@ -92,23 +102,23 @@
   margin-top: clamp(3rem, 7vw, 5rem);
   padding: clamp(1.5rem, 5vw, 3.5rem);
   border: 0;
-  border-radius: 32px 8px 32px 8px;
-  background: var(--navy-deep);
+  border-radius: 64px 12px 64px 12px;
+  background: var(--editorial-cobalt);
   color: var(--white);
 }
 .about-page .about-inspiration-heading { max-width: 750px; }
-.about-page .about-inspiration .eyebrow { color: var(--gold); }
+.about-page .about-inspiration .eyebrow { color: #fff0b8; }
 .about-page .about-inspiration-heading h2 {
   max-width: 23ch;
   margin: .6rem 0 .75rem;
   color: var(--white);
-  font-family: var(--font-display, Georgia, serif);
-  font-size: clamp(2rem, 3.6vw, 3rem);
-  font-weight: 400;
+  font-family: var(--font-body, Arial, sans-serif);
+  font-size: clamp(1.8rem, 3.4vw, 2.7rem);
+  font-weight: 750;
   letter-spacing: -.025em;
   line-height: 1.14;
 }
-.about-page .about-inspiration-heading > p { color: #ccdae7; }
+.about-page .about-inspiration-heading > p { color: #edf2ff; }
 .about-page .about-story {
   grid-template-columns: minmax(160px, .65fr) minmax(0, 1.35fr);
   gap: clamp(1.5rem, 4vw, 3rem);
@@ -116,11 +126,13 @@
 }
 .about-page .about-story-photo { max-width: 280px; }
 .about-page .about-portrait-frame {
-  border-radius: 16px 4px 16px 4px;
+  border-radius: 48px 8px 48px 8px;
+  outline: 3px solid var(--gold);
+  outline-offset: 5px;
   box-shadow: none;
 }
 .about-page .about-story-photo figcaption,
-.about-page .about-story-photo figcaption a { color: #ccdae7; }
+.about-page .about-story-photo figcaption a { color: #edf2ff; }
 .about-page .about-story-copy {
   padding: 0;
   border: 0;
@@ -133,7 +145,7 @@
   font-size: 1.1rem;
   font-weight: 650;
 }
-.about-page .about-story-role { color: #ccdae7; }
+.about-page .about-story-role { color: #edf2ff; }
 .about-page .about-story blockquote {
   margin: 1.4rem 0 1rem;
   padding-left: 1.25rem;
@@ -143,13 +155,14 @@
   color: var(--white);
   font-family: var(--font-display, Georgia, serif);
   font-size: clamp(1.25rem, 2.2vw, 1.65rem);
+  font-style: italic;
   font-weight: 400;
   line-height: 1.6;
 }
 .about-page .about-inspiration .about-story-source {
   display: inline-block;
   padding-block: .5rem;
-  color: var(--gold);
+  color: #fff0b8;
   text-underline-offset: .25em;
 }
 .about-page .about-inspiration a:hover { color: var(--white); }
@@ -165,23 +178,29 @@
 .resources-page .info-grid .info-card {
   min-width: 0;
   padding: clamp(1.5rem, 3.5vw, 2.5rem);
-  border: 1px solid #ccd5db;
-  border-radius: 24px 6px 24px 6px;
+  border: 2px solid var(--editorial-cobalt);
+  border-radius: 48px 12px 48px 12px;
   box-shadow: none;
 }
 .resources-page .resource-number {
-  display: block;
+  display: inline-block;
+  align-self: flex-start;
+  width: fit-content;
   margin: 0 0 1.5rem;
-  font-size: .7rem;
-  font-weight: 700;
+  padding: .35rem .7rem;
+  border-radius: 14px 4px 14px 4px;
+  background: var(--gold);
+  color: var(--navy);
+  font-size: 1rem;
+  font-weight: 800;
   letter-spacing: .12em;
 }
 .resources-page .info-grid .info-card h2 {
   max-width: 19ch;
   margin-bottom: .75rem;
-  font-family: var(--font-display, Georgia, serif);
-  font-size: clamp(1.8rem, 3vw, 2.4rem);
-  font-weight: 400;
+  font-family: var(--font-body, Arial, sans-serif);
+  font-size: clamp(1.6rem, 2.8vw, 2.1rem);
+  font-weight: 750;
   line-height: 1.15;
   letter-spacing: -.025em;
 }
@@ -194,40 +213,46 @@
 .resources-page .info-grid .resource-examples {
   display: flex;
   flex-direction: column;
-  border-color: var(--navy);
-  background: var(--navy);
+  border-color: var(--editorial-cobalt);
+  background: var(--editorial-cobalt);
   color: var(--white);
 }
 .resources-page .resource-examples h2,
 .resources-page .resource-examples p { color: var(--white); }
-.resources-page .resource-examples .resource-number { color: #ccdae7; }
+.resources-page .resource-examples .resource-number { color: var(--navy); }
+.resources-page .resource-examples p { margin-bottom: 1.5rem; }
 .resources-page .resource-examples .resource-open {
   display: inline-flex;
   align-items: center;
   align-self: flex-start;
   margin-top: auto;
-  padding-top: 2.25rem;
-  color: var(--gold);
+  padding: .7rem 1rem;
+  min-height: 44px;
+  border-radius: 999px;
+  background: var(--studio-paper, #fffaf0);
+  color: var(--navy);
   font-size: .875rem;
   font-weight: 650;
   text-decoration: underline;
   text-underline-offset: .25em;
 }
 .resources-page .info-grid .resource-examples:hover {
-  border-color: #074a86;
-  background: #074276;
+  border-color: #174bd6;
+  background: #174bd6;
 }
 .resources-page .info-grid .resource-examples:focus-visible {
-  outline: 3px solid var(--gold);
+  outline: 3px solid var(--navy);
   outline-offset: 4px;
 }
 .resources-page .info-grid .resource-requirements {
-  border-top: 4px solid var(--gold);
-  background: #fffef8;
+  border-color: var(--gold);
+  border-top: 2px solid var(--gold);
+  border-radius: 12px 48px 12px 48px;
+  background: var(--gold);
 }
-.resources-page .resource-requirements .resource-number { color: #6c5b2d; }
+.resources-page .resource-requirements .resource-number { background: var(--navy); color: var(--white); }
 .resources-page .resource-requirements h2 { color: var(--navy); }
-.resources-page .resource-requirements p { color: #45596e; }
+.resources-page .resource-requirements p { color: var(--navy); }
 .resources-page .resource-actions { margin-top: 1.75rem; gap: .75rem; }
 .resources-page .resource-actions .button { min-height: 46px; }
 .resources-page .info-grid .resource-support {
@@ -237,11 +262,11 @@
   gap: 2rem;
   padding: 2rem 0 0;
   border: 0;
-  border-top: 2px solid var(--navy);
+  border-top: 4px solid var(--editorial-coral);
   border-radius: 0;
   background: transparent;
 }
-.resources-page .resource-support .resource-number { margin-bottom: .8rem; color: #6c5b2d; }
+.resources-page .resource-support .resource-number { margin-bottom: .8rem; color: var(--navy); }
 .resources-page .resource-support .official-resource-list {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -280,11 +305,14 @@
   .about-page .editorial-hero h1,
   .resources-page .editorial-hero h1 { font-size: clamp(2.5rem, 10vw, 3.2rem); }
   .about-page .about-overview { grid-template-columns: minmax(0, 1fr); gap: 1.75rem; }
-  .about-page .about-inspiration { padding: 1.4rem; border-radius: 22px 6px 22px 6px; }
+  .about-page .about-inspiration { padding: 1.4rem; border-radius: 32px 8px 32px 8px; }
   .about-page .about-story { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
   .about-page .about-story-photo { max-width: 220px; }
   .about-page .about-story blockquote p { font-size: 1.35rem; }
   .resources-page .info-grid { grid-template-columns: minmax(0, 1fr); }
+  .resources-page .info-grid .info-card { border-radius: 32px 8px 32px 8px; }
+  .resources-page .info-grid .resource-requirements { border-radius: 8px 32px 8px 32px; }
+  .resources-page .info-grid .resource-support { border-radius: 0; }
   .resources-page .resource-support .official-resource-list { grid-template-columns: minmax(0, 1fr); gap: 1.4rem; }
   .resources-page .resource-support .official-resource-list a { padding-top: 1.1rem; border-top: 1px solid #ccd5db; }
 }

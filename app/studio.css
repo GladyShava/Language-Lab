@@ -35,6 +35,9 @@
   --font-body: "DM Sans", Arial, sans-serif;
   --font-display: "DM Serif Display", Georgia, serif;
   --studio-paper: #fffaf0;
+  --studio-cobalt: #2459ed;
+  --studio-coral: #ff8067;
+  --studio-mint: #c7f5dd;
 }
 body { font-family: var(--font-body); background: var(--studio-paper); }
 .studio-app { background: var(--studio-paper); }
@@ -66,21 +69,24 @@ body { font-family: var(--font-body); background: var(--studio-paper); }
   gap: clamp(2rem, 4vw, 5rem);
   min-height: calc(100svh - 81px);
   padding: clamp(2rem, 4.5vh, 4rem) max(4.5vw, calc((100vw - 1440px) / 2));
-  background: var(--navy-deep);
+  background: linear-gradient(115deg, #fff6e8 0%, #fff6e8 56%, var(--studio-cobalt) 56%, var(--studio-cobalt) 100%);
 }
 .studio-landing .landing-hero::before { display: none; }
 .studio-landing .landing-copy { width: 100%; max-width: 590px; }
-.studio-landing .landing-kicker { margin-bottom: 1.4rem; font-size: .7rem; font-weight: 700; letter-spacing: .23em; }
-.studio-landing .landing-copy h1 { max-width: 560px; font-size: clamp(2.6rem, 4.5vw, 4.1rem); line-height: 1.07; letter-spacing: -.055em; }
-.studio-landing .landing-copy h1 > span:last-child { margin-top: .12em; color: var(--gold); font-family: var(--font-display); font-style: italic; font-weight: 400; letter-spacing: -.035em; }
-.studio-landing .landing-intro { max-width: 40ch; margin-top: 1.7rem; color: #dce7f1; font-size: clamp(.95rem, 1.18vw, 1.08rem); line-height: 1.8; }
+.studio-landing .landing-kicker { width: fit-content; margin-bottom: 1.4rem; padding: .4rem .75rem; border-radius: 999px; background: var(--gold); color: var(--navy-deep); font-size: .65rem; font-weight: 800; letter-spacing: .16em; }
+.studio-landing .landing-copy h1 { max-width: 560px; color: var(--navy-deep); font-size: clamp(2.6rem, 4.5vw, 4.1rem); font-weight: 750; line-height: 1.07; letter-spacing: -.055em; }
+.studio-landing .landing-copy h1 > span:last-child { margin-top: .12em; color: var(--studio-cobalt); font-family: var(--font-body); font-weight: 750; letter-spacing: -.055em; }
+.studio-landing .landing-intro { max-width: 40ch; margin-top: 1.7rem; color: #41566b; font-size: clamp(.95rem, 1.18vw, 1.08rem); line-height: 1.8; }
 .studio-landing .landing-actions { flex-direction: row; align-items: center; gap: .6rem; margin-top: 1.8rem; }
 .studio-landing .landing-primary-action, .studio-landing .landing-secondary-action { width: auto; min-height: 52px; padding: .8rem 1.2rem; border-radius: 8px; font-size: .9rem; font-weight: 700; }
-.studio-landing .landing-secondary-action { border-color: transparent; background: transparent; }
-.studio-landing .landing-secondary-action:hover { background: #174573; }
-.studio-landing .landing-secondary-action > span { width: 27px; height: 27px; display: grid; place-items: center; border: 1px solid #7d95ad; border-radius: 50%; font-size: .6rem; }
-.studio-landing .landing-inspiration { max-width: 42ch; margin-top: 2.2rem; padding-left: .9rem; border-left: 2px solid var(--gold); color: #c4d2e1; font-size: .77rem; line-height: 1.8; }
-.studio-landing .landing-photo { position: relative; min-width: 0; height: clamp(380px, 64vh, 650px); overflow: hidden; border-radius: 88px 12px 12px 12px; background: #174573; }
+.studio-landing .landing-secondary-action { border-color: transparent; background: transparent; color: var(--navy-deep); }
+.studio-landing .landing-secondary-action:hover { background: #ffe6bd; color: var(--navy-deep); }
+.studio-landing .landing-primary-action:focus-visible, .studio-landing .landing-secondary-action:focus-visible { outline-color: var(--studio-cobalt); }
+.studio-landing .landing-secondary-action > span { width: 27px; height: 27px; display: grid; place-items: center; border: 1px solid var(--navy); border-radius: 50%; font-size: .6rem; }
+.studio-landing .landing-inspiration { max-width: 42ch; margin-top: 2.2rem; padding-left: .9rem; border-left: 3px solid var(--studio-coral); color: #41566b; font-size: .77rem; line-height: 1.8; }
+.studio-landing .landing-inspiration a { color: #004bad; }
+.studio-landing .landing-inspiration a:hover, .studio-landing .landing-inspiration a:focus-visible { color: var(--navy-deep); }
+.studio-landing .landing-photo { position: relative; min-width: 0; height: clamp(380px, 64vh, 650px); overflow: hidden; border: 7px solid var(--gold); border-radius: 88px 20px 76px 20px; background: #174573; box-shadow: 12px 12px 0 var(--studio-coral); }
 .studio-landing .landing-background-visual { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; background-position: 68% bottom; background-size: cover; opacity: 1; }
 .studio-landing .tutorial-dialog { background: #fffcf6; border-radius: 20px; }
 .studio-landing .tutorial-kicker { color: #735818; letter-spacing: .15em; }
@@ -88,19 +94,19 @@ body { font-family: var(--font-body); background: var(--studio-paper); }
 /* A single setup surface: a welcome from Maya, beside the actual controls. */
 .studio-app .compact-setup { min-height: calc(100svh - 81px); padding: 2.5rem 4.5vw; background: var(--studio-paper); }
 .compact-setup .session-setup-card.practice-studio { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.2fr); width: min(1050px, 100%); padding: 0; border: 1px solid #e1dbcd; border-radius: 22px; background: #fffdf8; box-shadow: 0 22px 65px #002e5f12; }
-.practice-studio-intro { min-width: 0; padding: clamp(1.75rem, 3.3vw, 3rem); display: flex; flex-direction: column; justify-content: space-between; gap: 2.5rem; border-radius: 21px 0 0 21px; color: #fff; background: var(--navy); }
-.practice-studio-intro .eyebrow { margin-bottom: 1.4rem; color: var(--gold); font-size: .64rem; letter-spacing: .18em; }
+.practice-studio-intro { min-width: 0; padding: clamp(1.75rem, 3.3vw, 3rem); display: flex; flex-direction: column; justify-content: space-between; gap: 2.5rem; border-radius: 21px 48px 0 21px; color: #fff; background: var(--studio-cobalt); }
+.practice-studio-intro .eyebrow { margin-bottom: 1.4rem; color: #fff0b8; font-size: .64rem; letter-spacing: .18em; }
 .practice-studio-intro h2 { margin: 0; color: #fff; font-size: clamp(2rem, 3vw, 2.7rem); font-weight: 600; line-height: 1.13; letter-spacing: -.045em; }
 .practice-studio-intro h2 em { display: block; margin-top: .15em; color: var(--gold); font-family: var(--font-display); font-weight: 400; letter-spacing: -.025em; }
-.practice-studio-invitation { max-width: 28ch; margin-top: 1.25rem; color: #cbdce9; font-size: .88rem; line-height: 1.75; }
+.practice-studio-invitation { max-width: 28ch; margin-top: 1.25rem; color: #edf2ff; font-size: .88rem; line-height: 1.75; }
 .practice-studio-partner { display: flex; align-items: center; gap: 1rem; }
 .practice-studio-portrait { width: 84px; height: 84px; flex-shrink: 0; border: 2px solid var(--gold); border-radius: 50%; background: #fff url("/maya-portrait.png") center 32% / cover no-repeat; }
 .practice-studio-partner p { display: grid; gap: .35rem; }
-.practice-studio-partner span { max-width: 16ch; color: #cbdce9; font-size: .6rem; font-weight: 700; letter-spacing: .12em; }
+.practice-studio-partner span { max-width: 16ch; color: #edf2ff; font-size: .6rem; font-weight: 700; letter-spacing: .12em; }
 .practice-studio-partner strong { color: #fff; font-size: 1.7rem; font-weight: 500; }
 .practice-studio-path { margin: 0; padding: 1.25rem 0 0; display: grid; gap: .8rem; border-top: 1px solid #ffffff30; list-style: none; }
 .practice-studio-path li { display: flex; gap: .8rem; color: #edf3f8; font-size: .8rem; }
-.practice-studio-path li span { color: var(--gold); font-size: .7rem; }
+.practice-studio-path li span { color: var(--studio-mint); font-size: .7rem; font-weight: 800; }
 .practice-studio-controls { min-width: 0; padding: clamp(1.75rem, 3.2vw, 2.75rem); }
 .compact-setup .practice-studio .session-setup-header h1 { color: var(--navy); font-size: clamp(1.7rem, 2.4vw, 2rem); }
 .compact-setup .practice-studio .session-setup-header p { max-width: 45ch; color: #596c7b; font-size: .86rem; line-height: 1.7; }
@@ -111,9 +117,9 @@ body { font-family: var(--font-body); background: var(--studio-paper); }
 .compact-setup .practice-studio .compact-duration legend, .compact-setup .practice-studio .compact-pace legend { color: var(--navy); font-weight: 700; }
 .compact-setup .practice-studio .duration-adjustment output { color: var(--navy); font-size: 1.35rem; letter-spacing: -.04em; }
 .compact-setup .practice-studio .pace-option { padding: .75rem .5rem; border-color: #cbd1d5; border-radius: 8px; background: #fff; }
-.compact-setup .practice-studio .pace-option:has(input:checked) { border-color: var(--navy); background: var(--navy); box-shadow: 0 0 0 1px var(--navy); }
+.compact-setup .practice-studio .pace-option:has(input:checked) { border-color: var(--studio-cobalt); background: var(--studio-cobalt); box-shadow: 0 0 0 1px var(--studio-cobalt); }
 .compact-setup .practice-studio .pace-option:has(input:checked) strong { color: #fff; }
-.compact-setup .practice-studio .pace-option:has(input:checked) small { color: #d0e0ec; }
+.compact-setup .practice-studio .pace-option:has(input:checked) small { color: #edf2ff; }
 .compact-setup .practice-studio .pace-option input[type="radio"] { accent-color: #0079b7; }
 .compact-setup .practice-studio .pace-option:has(input:focus-visible) { outline: 3px solid #0079b7; outline-offset: 3px; }
 .compact-setup .practice-studio .compact-setup-action { border-radius: 8px; min-height: 50px; margin-top: .2rem; }
@@ -123,12 +129,12 @@ body { font-family: var(--font-body); background: var(--studio-paper); }
 /* Readiness keeps its familiar sequence, with the hierarchy of an open page. */
 .studio-app .ready-start-page { background: var(--studio-paper); }
 .ready-start-page .preconversation-card { border-color: #e1dbcd; border-top: 0; border-radius: 20px; box-shadow: 0 22px 65px #002e5f12; }
-.ready-start-page .preconversation-maya { background: var(--navy); }
+.ready-start-page .preconversation-maya { background: var(--studio-cobalt); }
 .ready-start-page .preconversation-content { background: #fffdf8; }
 .ready-start-page .preconversation-content h1 { font-size: clamp(1.9rem, 3.2vw, 2.8rem); letter-spacing: -.045em; }
-.ready-start-page .readiness-flashcard { padding: 1.5rem 0 0; grid-template-columns: auto 1fr; gap: 1.3rem; border: 0; border-top: 1px solid #cdd2d6; background: transparent; }
+.ready-start-page .readiness-flashcard { padding: 1.4rem; grid-template-columns: auto 1fr; gap: 1.3rem; border: 0; border-radius: 6px 24px 24px 24px; background: var(--studio-mint); }
 .ready-start-page .readiness-flashcard::before { display: none; }
-.ready-start-page .readiness-card-number { width: auto; height: auto; min-width: 45px; border-radius: 0; background: transparent; color: #9a7416; font-family: var(--font-display); font-style: italic; font-weight: 400; font-size: 2.75rem; line-height: 1; }
+.ready-start-page .readiness-card-number { width: auto; height: auto; min-width: 45px; border-radius: 0; background: transparent; color: var(--navy); font-weight: 800; font-size: 2.75rem; letter-spacing: -.07em; line-height: 1; }
 .ready-start-page .readiness-flashcard h2 { font-size: 1.4rem; letter-spacing: -.035em; }
 .ready-start-page .readiness-flashcard p { color: #45596e; font-size: .95rem; line-height: 1.8; }
 .ready-start-page .readiness-progress { color: #53697d; font-size: .72rem; }
@@ -136,15 +142,15 @@ body { font-family: var(--font-body); background: var(--studio-paper); }
 
 /* Recording state colors and the mobile composer geometry are kept intact. */
 .conversation-page .conversation-card { border: 1px solid #dad8ce; border-top: 0; border-radius: 16px; box-shadow: 0 16px 45px #002e5f0d; }
-.conversation-page .interviewer-bar:not(.paused) { background: var(--navy); border-bottom-color: #2e5275; }
+.conversation-page .interviewer-bar:not(.paused) { background: var(--studio-cobalt); border-bottom-color: #173dba; }
 .conversation-page .interviewer-bar strong, .conversation-page .interviewer-bar .conversation-timer:not(.expired) { color: #fff; }
-.conversation-page .interviewer-bar small { color: #d0dfeb; }
+.conversation-page .interviewer-bar small { color: #edf2ff; }
 .conversation-page .interviewer-bar .conversation-timer.expired { color: #ffdee6; }
 .conversation-page .message-stream { background: #f5f2e9; }
 .conversation-page .message-row.coach .message-bubble { border-color: #deded8; background: #fffdf8; }
 .conversation-page .response-composer { border-top-color: #deded8; }
-.studio-app .transcript-page .report-follow-up { padding: 1.6rem 0; border-radius: 0; border-color: #c8bea5; background: transparent; }
-.transcript-page .report-next-step h2 { font-family: var(--font-display); font-style: italic; font-size: 1.9rem; font-weight: 400; letter-spacing: -.03em; }
+.studio-app .transcript-page .report-follow-up { padding: 1.6rem; border: 0; border-radius: 8px 32px 8px 32px; background: var(--studio-mint); }
+.transcript-page .report-next-step h2 { font-family: var(--font-body); font-size: 1.6rem; font-weight: 750; letter-spacing: -.04em; }
 .studio-app .transcript-page .replay-toolbar { background: #f5f2e9; }
 .studio-app .transcript-page .transcript-tools { background: #fffdf8; }
 
@@ -167,7 +173,8 @@ body { font-family: var(--font-body); background: var(--studio-paper); }
   .studio-app .main-nav a, .studio-app .main-nav .nav-back { padding-inline: .9rem; }
 }
 @media (max-width: 900px) {
-  .studio-landing .landing-hero { display: grid; grid-template-columns: 1fr; gap: 2.3rem; min-height: auto; padding: 2.75rem 5vw; }
+  .studio-landing .landing-hero { display: grid; grid-template-columns: 1fr; gap: 2.3rem; min-height: auto; padding: 2.75rem 5vw; background: #fff6e8; }
+  .studio-landing .landing-hero::after { content: ""; position: absolute; inset: auto 0 0; height: calc(clamp(280px, 52vw, 430px) + 4rem); z-index: -1; background: var(--studio-cobalt); pointer-events: none; }
   .studio-landing .landing-copy { max-width: 680px; }
   .studio-landing .landing-copy h1 { max-width: 660px; font-size: clamp(2.8rem, 6.5vw, 3.8rem); }
   .studio-landing .landing-intro { max-width: 54ch; }
@@ -175,7 +182,7 @@ body { font-family: var(--font-body); background: var(--studio-paper); }
 }
 @media (max-width: 800px) {
   .compact-setup .session-setup-card.practice-studio { max-width: 600px; grid-template-columns: 1fr; }
-  .practice-studio-intro { padding: 1.8rem; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 1.5rem; border-radius: 21px 21px 0 0; }
+  .practice-studio-intro { padding: 1.8rem; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 1.5rem; border-radius: 21px 21px 40px 0; }
   .practice-studio-intro .eyebrow { margin-bottom: .65rem; font-size: .6rem; }
   .practice-studio-intro h2 { font-size: 2rem; }
   .practice-studio-intro h2 em { max-width: 16ch; font-size: 1.7rem; }
@@ -192,6 +199,7 @@ body { font-family: var(--font-body); background: var(--studio-paper); }
   .studio-app .main-nav a.active { background: #fff1ba; }
   .studio-app:has(.landing-page) { padding-bottom: calc(66px + env(safe-area-inset-bottom)); }
   .studio-landing .landing-hero { padding: 2.5rem 1.35rem 1.5rem; gap: 2rem; }
+  .studio-landing .landing-hero::after { height: calc(clamp(235px, 64vw, 360px) + 2.5rem); }
   .studio-landing .landing-kicker { margin-bottom: 1.2rem; font-size: .63rem; }
   .studio-landing .landing-copy h1 { font-size: clamp(2.6rem, 10vw, 3.4rem); }
   .studio-landing .landing-intro { margin-top: 1.3rem; font-size: .92rem; line-height: 1.8; }
