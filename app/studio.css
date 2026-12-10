@@ -102,7 +102,7 @@ body { font-family: var(--font-body); background: var(--studio-paper); }
 .practice-studio-partner { display: flex; align-items: center; gap: 1rem; }
 .practice-studio-portrait { width: 84px; height: 84px; flex-shrink: 0; border: 2px solid var(--gold); border-radius: 50%; background: #fff url("/maya-portrait.png") center 32% / cover no-repeat; }
 .practice-studio-partner p { display: grid; gap: .35rem; }
-.practice-studio-partner span { max-width: 16ch; color: #edf2ff; font-size: .6rem; font-weight: 700; letter-spacing: .12em; }
+.practice-studio-partner p > span { max-width: 16ch; color: #edf2ff; font-size: .6rem; font-weight: 700; letter-spacing: .12em; }
 .practice-studio-partner strong { color: #fff; font-size: 1.7rem; font-weight: 500; }
 .practice-studio-path { margin: 0; padding: 1.25rem 0 0; display: grid; gap: .8rem; border-top: 1px solid #ffffff30; list-style: none; }
 .practice-studio-path li { display: flex; gap: .8rem; color: #edf3f8; font-size: .8rem; }
@@ -189,7 +189,7 @@ body { font-family: var(--font-body); background: var(--studio-paper); }
   .practice-studio-invitation, .practice-studio-path { display: none; }
   .practice-studio-partner { flex-direction: column; gap: .6rem; text-align: center; }
   .practice-studio-partner .practice-studio-portrait { width: 72px; height: 72px; }
-  .practice-studio-partner span { display: none; }
+  .practice-studio-partner p > span { display: none; }
   .practice-studio-partner strong { font-size: 1.1rem; }
   .practice-studio-controls { padding: 1.8rem; }
 }
@@ -227,7 +227,7 @@ body { font-family: var(--font-body); background: var(--studio-paper); }
   .studio-landing .landing-secondary-action { align-self: flex-start; }
   .practice-studio-intro { padding: 1.2rem; }
   .practice-studio-intro h2 { font-size: 1.65rem; }
-  .practice-studio-intro h2 em { font-size: 1.35rem; }
+  .practice-studio-intro h2 em { color: #fff0b8; font-size: 1.35rem; }
   .practice-studio-partner .practice-studio-portrait { width: 58px; height: 58px; }
   .practice-studio-controls { padding: 1.3rem; }
 }
