@@ -162,3 +162,23 @@ test("unreadable browser recovery data remains unavailable rather than inventing
   browser.localStorage.setItem("opi_session_broken-session", "not-json");
   assert.equal(browser.readPracticeBackup("broken-session"), null);
 });
+
+test("a trial cannot overwrite a full conversation's recovery copy", () => {
+  const browser = recoveryBrowser();
+  const full = backup();
+  assert.equal(browser.savePracticeBackup(full), true);
+  const trial = { ...backup(), snapshot: { ...snapshot(), kind: "trial", sessionId: "trial-question" } };
+  assert.equal(browser.savePracticeBackup(trial), false);
+  assert.equal(browser.localStorage.getItem("opi_session_trial-question"), null);
+  assert.deepEqual(plain(browser.readPracticeBackup()), { ...full, practicePace: "slow" });
+});
+
+test("trial snapshots cannot be recovered even if browser storage contains one", () => {
+  const browser = recoveryBrowser();
+  for (const status of ["active", "completed"]) {
+    const trial = { ...backup(), snapshot: { ...snapshot(), kind: "trial", status } };
+    assert.equal(browser.validateRecoverySnapshot(trial.snapshot), null);
+    browser.localStorage.setItem(`opi_session_${trial.snapshot.sessionId}`, JSON.stringify(trial));
+    assert.equal(browser.readPracticeBackup(trial.snapshot.sessionId), null);
+  }
+});

@@ -241,11 +241,33 @@ test("walks the student through the pre-conversation recording flow", async () =
   assert.match(source, /readinessStep > 0[\s\S]*Previous/i);
   assert.match(source, /busy \? "Preparing\.\.\." : "Start Conversation"/i);
   assert.match(source, /Try one question first/i);
-  assert.match(source, /completeAfterResponse: ending \|\| timeExpired \|\| isQuestionPreview/i);
-  assert.match(source, /Start Full Conversation/i);
+  assert.match(source, /completeAfterResponse: ending \|\| timeExpired,/i);
+  assert.match(source, /Begin full conversation/i);
   assert.match(source, /Try Another Question/i);
-  assert.match(source, /does not create a feedback report/i);
+  assert.match(source, /speakMayaText\(questionPreviewInvitation, "en-US"\)/);
   assert.doesNotMatch(source, /Start interview|id="practice-duration"|Listen<\/span><span>Speak|conversation-progress|Stop recording|Retry sending/i);
+});
+
+test("does not recover trial snapshots into a saved transcript or generate trial reports", async () => {
+  const worker = await loadWorker("temporary-question-trial");
+  const trial = {
+    kind: "trial", sessionId: "trial-not-saved", languagePackId: "lang_en_us_v1", localeTag: "en-US",
+    objectiveId: "obj_en_warmup", title: "Try a question", status: "completed",
+    turns: [{ id: "trial-question", role: "coach", text: "Tell me about yourself.", sequence: 1, occurredAt: new Date().toISOString() }],
+  };
+  const recovered = await worker.fetch(new Request("http://localhost/api/practice", {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ action: "recover", sessionId: trial.sessionId, storageMode: "memory", snapshot: trial }),
+  }), runtimeEnv, runtimeContext);
+  assert.equal(recovered.status, 404);
+  const report = await worker.fetch(new Request("http://localhost/api/practice/report", {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ snapshot: trial }),
+  }), runtimeEnv, runtimeContext);
+  assert.equal(report.status, 400);
+  for (const path of ["/api/practice", "/api/practice/report"]) {
+    const result = await worker.fetch(new Request(`http://localhost${path}?sessionId=${trial.sessionId}&mode=memory`), runtimeEnv, runtimeContext);
+    assert.equal(result.status, 404);
+  }
 });
 
 test("keeps the Phase 4 live conversation focused, stateful, and recoverable", async () => {
@@ -269,7 +291,7 @@ test("keeps the Phase 4 live conversation focused, stateful, and recoverable", a
   assert.match(source, /Pause Conversation/i);
   assert.match(source, /mediaRecorder\.current\?\.state === "recording"[\s\S]*\.pause\(\)/i);
   assert.match(source, /mediaRecorder\.current\?\.state === "paused"[\s\S]*\.resume\(\)/i);
-  assert.match(source, /completeAfterResponse: ending \|\| timeExpired \|\| isQuestionPreview/i);
+  assert.match(source, /completeAfterResponse: ending \|\| timeExpired,/i);
   assert.doesNotMatch(source, />Stop Recording</i);
 });
 

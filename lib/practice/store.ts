@@ -6,6 +6,7 @@ import type { LanguagePackDefinition } from "@/lib/language-packs/types";
 export type PracticeStorageMode = "d1" | "memory";
 
 export interface PracticeSnapshot {
+  kind?: "trial";
   sessionId: string;
   languagePackId: string;
   localeTag: string;

@@ -12,10 +12,12 @@ import { createSpeechCapture, type SpeechRecognitionLike } from "@/lib/speech/re
 import { resolveResponseTranscript, usableResponseText } from "@/lib/speech/response-transcript";
 import { createMicrophoneRecording, microphoneErrorMessage } from "@/lib/speech/recording";
 import { normalizePracticePace, practicePaces, preparationSecondsFor, schedulePreparationStep, type PracticePace } from "@/lib/practice/pace";
+import { getQuestionPreviewPrompt, questionPreviewInvitation } from "@/lib/practice/question-preview";
 
 const languagePacks = listLanguagePackDefinitions();
 
 interface PracticeSnapshot {
+  kind?: "trial";
   sessionId: string;
   languagePackId: string;
   localeTag: string;
@@ -118,10 +120,12 @@ export default function PracticePage() {
   const lastRecordedBlob = useRef<Blob | null>(null);
   const transcriptionFinished = useRef<Promise<void>>(Promise.resolve());
   const responseAttemptId = useRef<string | undefined>(undefined);
+  const previewQuestionIndex = useRef(0);
 
   function rememberSnapshot(next: PracticeSnapshot, mode = storageMode, pendingResponse?: string) {
     snapshotRef.current = next;
     setSnapshot(next);
+    if (next.kind === "trial") return;
     if (!savePracticeBackup({ snapshot: next, mode, firstName: sessionIdentity?.firstName, participantKey: sessionIdentity?.participantKey, practiceMinutes, practicePace, remainingSeconds, pendingResponse, pendingResponseId: pendingResponse ? responseAttemptId.current : undefined })) {
       setRecordingSaveError("This browser could not save a recovery copy. Keep this tab open until you download your report.");
     }
@@ -164,7 +168,7 @@ export default function PracticePage() {
   useEffect(() => {
     const current = snapshotRef.current;
     // Wait for recovered setup state before rewriting its saved settings.
-    if (!current || !sessionIdentity) return;
+    if (!current || current.kind === "trial" || !sessionIdentity) return;
     const previous = readPracticeBackup(current.sessionId);
     savePracticeBackup({ ...previous, snapshot: current, mode: storageMode, firstName: sessionIdentity?.firstName, participantKey: sessionIdentity?.participantKey, practiceMinutes, practicePace, remainingSeconds });
   }, [remainingSeconds, practiceMinutes, practicePace, storageMode, sessionIdentity]);
@@ -242,7 +246,7 @@ export default function PracticePage() {
     });
   }, [preparationSeconds, isPaused, completed]);
   useEffect(() => {
-    if (!snapshot || completed || countdown !== null || timeExpired || isPaused) return;
+    if (!snapshot || isQuestionPreview || completed || countdown !== null || timeExpired || isPaused) return;
     const timer = window.setInterval(() => {
       setRemainingSeconds((current) => {
         if (current <= 1) {
@@ -253,7 +257,7 @@ export default function PracticePage() {
       });
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [snapshot, completed, countdown, timeExpired, isPaused]);
+  }, [snapshot, isQuestionPreview, completed, countdown, timeExpired, isPaused]);
   useEffect(() => () => {
     speechCapture.current?.dispose();
     microphoneRecording.current?.dispose();
@@ -501,6 +505,7 @@ export default function PracticePage() {
     if (!canRecord || isMayaSpeaking || pausedRef.current || finishing.current) return;
     setError(""); setMicrophoneStarting(true); setMicrophoneRetryAvailable(false);
     let capture: Awaited<ReturnType<typeof createMicrophoneRecording>> | undefined;
+    const trialCapture = snapshotRef.current?.kind === "trial";
     try {
       if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
         throw new DOMException("Audio recording is unavailable in this browser.", "NotSupportedError");
@@ -534,7 +539,7 @@ export default function PracticePage() {
         activeCapture.dispose();
         if (microphoneRecording.current === activeCapture) microphoneRecording.current = null;
         await transcriptionFinished.current;
-        if (recordingConsent && snapshotRef.current) await saveLocalRecording(snapshotRef.current.sessionId, "pending", blob).catch(() => {
+        if (!trialCapture && recordingConsent && snapshotRef.current) await saveLocalRecording(snapshotRef.current.sessionId, "pending", blob).catch(() => {
           setRecordingSaveError("This recording could not be backed up on your device. Keep this tab open while saving it.");
         });
         lastRecordedBlob.current = blob;
@@ -556,7 +561,7 @@ export default function PracticePage() {
       recordingPausedAt.current = 0;
       recordingPausedDuration.current = 0;
       setIsRecording(true);
-      startSpeechTranscription();
+      if (!trialCapture) startSpeechTranscription();
       await playRecordingStartBeep();
     } catch (caught) {
       capture?.dispose();
@@ -717,8 +722,13 @@ export default function PracticePage() {
   async function startPractice(mode: "full" | "preview" = "full") {
     if (!sessionIdentity) { setError("Set up this practice session before starting the interview."); return; }
     const preview = mode === "preview";
-    setIsQuestionPreview(preview);
-    setCompleted(false);
+    stopMayaPlayback();
+    preparationCancelled.current = true;
+    preparationTriggered.current = false;
+    responseAttemptId.current = undefined;
+    updateResponse("");
+    setPreparationSeconds(null);
+    setRecordingSaveError("");
     setProcessingStage(null);
     setMicrophoneStarting(false);
     setMicrophoneRetryAvailable(false);
@@ -738,16 +748,37 @@ export default function PracticePage() {
     } catch {
       completionAudioContext.current = null;
     }
-    window.localStorage.setItem("opi_active_language_pack", selectedPackId);
+    if (!preview) window.localStorage.setItem("opi_active_language_pack", selectedPackId);
     setBusy(true); setError("");
     try {
-      const request = await fetch("/api/practice", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ action: "start", languagePackId: selectedPackId, participantName: sessionIdentity.firstName, participantKey: sessionIdentity.participantKey, practiceMinutes }),
-      });
-      const data = await request.json() as { error?: string; snapshot: PracticeSnapshot; storageMode: PracticeStorageMode };
-      if (!request.ok) throw new Error(data.error ?? "Could not start practice.");
+      let data: { snapshot: PracticeSnapshot; storageMode: PracticeStorageMode };
+      if (preview) {
+        // A trial stays in this tab and never creates a saved practice session.
+        const objective = selectedPack.objectives.find((item) => item.slug === "tell-me-about-yourself") ?? selectedPack.objectives[0];
+        data = {
+          storageMode: "memory",
+          snapshot: {
+            kind: "trial",
+            sessionId: `trial-${crypto.randomUUID()}`,
+            languagePackId: selectedPackId,
+            localeTag: selectedPack.pack.localeTag,
+            objectiveId: objective.id,
+            title: "Try a question",
+            status: "active",
+            turns: [{ id: crypto.randomUUID(), role: "coach", text: getQuestionPreviewPrompt(selectedPack.pack.localeTag, previewQuestionIndex.current++), sequence: 1, occurredAt: new Date().toISOString() }],
+          },
+        };
+      } else {
+        const request = await fetch("/api/practice", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ action: "start", languagePackId: selectedPackId, participantName: sessionIdentity.firstName, participantKey: sessionIdentity.participantKey, practiceMinutes }),
+        });
+        const started = await request.json() as { error?: string; snapshot: PracticeSnapshot; storageMode: PracticeStorageMode };
+        if (!request.ok) throw new Error(started.error ?? "Could not start practice.");
+        data = started;
+      }
+      setIsQuestionPreview(preview);
       const canUseEnhancedVoice = typeof window.Audio !== "undefined";
       const canUseBrowserVoice = typeof window.speechSynthesis !== "undefined"
         && typeof window.SpeechSynthesisUtterance !== "undefined";
@@ -789,6 +820,21 @@ export default function PracticePage() {
     if (!snapshot || !capturedBlob || (!ending && (busy || isRecording || recordingFinalizing)) || submissionLock.current) return false;
     submissionLock.current = true;
     autoSendPending.current = false;
+    if (snapshot.kind === "trial") {
+      // The microphone demonstration needs no learner transcription or report.
+      preparationCancelled.current = true;
+      setPreparationSeconds(null);
+      setCanRecord(false);
+      clearRecording();
+      updateResponse("");
+      rememberSnapshot({ ...snapshot, status: "completed", turns: [] });
+      setCompleted(true);
+      setProcessingStage(null);
+      setError("");
+      submissionLock.current = false;
+      void speakMayaText(questionPreviewInvitation, "en-US");
+      return true;
+    }
     const responseBlob = capturedBlob;
     const responseDurationMs = recordingStartedAt.current ? Math.max(1000, Date.now() - recordingStartedAt.current - recordingPausedDuration.current) : recordingSeconds * 1000;
     let responseText = usableResponseText(transcriptText.current.trim() || response.trim());
@@ -807,7 +853,7 @@ export default function PracticePage() {
       const request = await fetch("/api/practice", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ action: "respond", responseId: responseAttemptId.current, sessionId: snapshot.sessionId, storageMode, snapshot, text: responseText, hasRecording: true, completeAfterResponse: ending || timeExpired || isQuestionPreview, practiceMinutes, remainingSeconds }),
+        body: JSON.stringify({ action: "respond", responseId: responseAttemptId.current, sessionId: snapshot.sessionId, storageMode, snapshot, text: responseText, hasRecording: true, completeAfterResponse: ending || timeExpired, practiceMinutes, remainingSeconds }),
       });
       const data = await request.json() as { error?: string; snapshot?: PracticeSnapshot; turns: ConversationTurn[]; completed?: boolean };
       if (!request.ok) throw new Error(data.error ?? "Could not save your response.");
@@ -836,7 +882,7 @@ export default function PracticePage() {
       if (data.completed) {
         setProcessingStage(null);
         setCompleted(true);
-        if (!ending) speakCoachTurn(coachTurn, isQuestionPreview ? undefined : playCompletionClap);
+        if (!ending) speakCoachTurn(coachTurn, playCompletionClap);
       } else {
         setProcessingStage("maya-responding");
         speakCoachTurn(coachTurn, () => { setProcessingStage(null); cueStudentTurn(); });
@@ -860,7 +906,7 @@ export default function PracticePage() {
   }
 
   async function finishPractice() {
-    if (!snapshotRef.current || busy || finishing.current) return;
+    if (!snapshotRef.current || snapshotRef.current.kind === "trial" || busy || finishing.current) return;
     finishing.current = true;
     preparationCancelled.current = true; autoSendPending.current = false;
     setPreparationSeconds(null); setCountdown(null); setCanRecord(false);
@@ -1034,7 +1080,7 @@ export default function PracticePage() {
         <div>
           <span className="eyebrow">{isQuestionPreview ? "ONE-QUESTION PREVIEW" : `${selectedPack.pack.displayName.toUpperCase()} PRACTICE`}</span>
           <h1>Conversation with Maya</h1>
-          <p>Listen to Maya&apos;s question, then answer naturally in your own words.</p>
+          <p>{completed && isQuestionPreview ? "Choose what feels right for you." : <>Listen to Maya&apos;s question, then answer naturally in your own words.</>}</p>
         </div>
         {!completed && <div className="conversation-heading-actions">
           <button className={isPaused ? "button button-gold pause-conversation" : "button button-quiet pause-conversation"} type="button" onClick={toggleConversationPause} disabled={busy || recordingFinalizing || microphoneStarting}>{isPaused ? "Resume Conversation" : "Pause Conversation"}</button>
@@ -1053,16 +1099,16 @@ export default function PracticePage() {
           <div className={isPaused ? "interviewer-bar paused" : isMayaSpeaking ? "interviewer-bar speaking" : "interviewer-bar"}>
             <span className="interviewer-avatar" aria-hidden="true"><img src="/maya-portrait.png" alt="" /></span>
             <span><strong>Maya</strong></span>
-            <time className={timeExpired ? "conversation-timer expired" : "conversation-timer"} dateTime={`PT${remainingSeconds}S`} aria-live="polite">
+            {!isQuestionPreview && <time className={timeExpired ? "conversation-timer expired" : "conversation-timer"} dateTime={`PT${remainingSeconds}S`} aria-live="polite">
               {timeExpired ? "Time complete" : `${String(Math.floor(remainingSeconds / 60)).padStart(2, "0")}:${String(remainingSeconds % 60).padStart(2, "0")}`}
-            </time>
+            </time>}
             <span className="speaking-status" role="status" aria-live="polite">
               <span className="speaking-bars" aria-hidden="true"><i /><i /><i /></span>
-              {isPaused ? "Conversation paused" : isMayaSpeaking ? "Maya is speaking" : canRecord ? "Your turn" : "Wait for the beep"}
+              {isPaused ? "Conversation paused" : isMayaSpeaking ? "Maya is speaking" : completed && isQuestionPreview ? "Your next step" : canRecord ? "Your turn" : "Wait for the beep"}
             </span>
           </div>
           {isPaused && <div className="conversation-paused-notice" role="status"><strong>Conversation paused</strong><span>Maya, the timer, and your recording will continue when you select Resume Conversation.</span></div>}
-          <div className="message-stream" aria-live="polite">
+          {!(completed && isQuestionPreview) && <div className="message-stream" aria-live="polite">
             {snapshot.turns.map((turn) => {
               const coachTextHidden = turn.role === "coach" && mayaVoiceMode !== "text" && !revealedCoachTurns.includes(turn.id);
               return <div className={`message-row ${turn.role}`} key={turn.id}>
@@ -1072,12 +1118,12 @@ export default function PracticePage() {
             })}
             {busy && !completed && <div className="message-row coach"><span className="message-speaker">Maya</span><div className="message-bubble thinking"><span /><span /><span /><p>{processingStage === "transcribing-response" ? "Transcribing your response…" : processingStage === "saving-recording" ? "Saving your recording…" : processingStage === "maya-responding" ? "Preparing the next question…" : "Receiving your response…"}</p></div></div>}
             <div ref={conversationEnd} />
-          </div>
+          </div>}
           {completed && isQuestionPreview ? (
             <div className="conversation-complete question-preview-complete" role="status" aria-live="polite">
               <div className="preview-complete-mark" aria-hidden="true">✓</div>
-              <div className="completion-copy"><span className="completion-label">Practice question complete</span><strong>You tried one question with Maya.</strong><p>This was a short preview. It does not create a feedback report or count toward your full conversation.</p></div>
-              <div className="completion-actions"><button type="button" className="button button-gold" onClick={() => void startPractice("full")} disabled={busy}>Start Full Conversation</button><button type="button" className="button button-quiet" onClick={() => void startPractice("preview")} disabled={busy}>Try Another Question</button></div>
+              <div className="completion-copy"><span className="completion-label">Practice question complete</span><strong>You tried a question with Maya.</strong><p>{questionPreviewInvitation}</p></div>
+              <div className="completion-actions"><button type="button" className="button button-gold" onClick={() => void startPractice("full")} disabled={busy}>Begin full conversation</button><button type="button" className="button button-quiet" onClick={() => void startPractice("preview")} disabled={busy}>Try another question</button></div>
             </div>
           ) : completed ? (
             <div className="conversation-complete" role="status" aria-live="polite">
@@ -1098,12 +1144,12 @@ export default function PracticePage() {
                   <span>{isRecording ? "Send Response" : microphoneStarting ? "Connecting microphone…" : microphoneRetryAvailable ? "Try Microphone Again" : preparationSeconds !== null && preparationSeconds > 0 ? `Starting in ${preparationSeconds}` : preparationSeconds === 0 ? isPaused ? "Ready to resume" : "Getting ready…" : recordedBlob ? busy ? "Sending response" : "Response recorded" : "Waiting for Maya"}</span>
                 </button>
                 {preparationSeconds !== null && preparationSeconds > 0 && <div className="recording-preparation" role="timer" aria-live="assertive"><strong>{preparationSeconds}</strong><span>Prepare your answer<small>Recording begins after the beep.</small></span></div>}
-                {recordedPreviewUrl && !isRecording && <div className="voice-preview"><audio controls src={recordedPreviewUrl} /></div>}
-                <label className="save-voice-toggle"><input type="checkbox" checked={recordingConsent} onChange={(event) => setRecordingConsent(event.target.checked)} disabled={busy} /><span>Keep my voice recording for replay</span></label>
+                {recordedPreviewUrl && !isRecording && !isQuestionPreview && <div className="voice-preview"><audio controls src={recordedPreviewUrl} /></div>}
+                {!isQuestionPreview && <label className="save-voice-toggle"><input type="checkbox" checked={recordingConsent} onChange={(event) => setRecordingConsent(event.target.checked)} disabled={busy} /><span>Keep my voice recording for replay</span></label>}
               </div>
-              {isRecording && <div id="practice-response" className="transcript-preview live-transcript" role="status" aria-live="polite"><span>Live transcript</span><p>{response.trim() || "Listening for your response…"}</p></div>}
-              {!isRecording && !transcriptNeedsReview && response.trim() && <div id="practice-response" className="transcript-preview" role="status" aria-live="polite"><span>What Maya heard</span><p>{response}</p></div>}
-              {recordedBlob && transcriptNeedsReview && <div className="transcript-preview"><label htmlFor="practice-response"><span>Your response</span></label><p id="response-recovery-help">Replay your recording above. You can try sending it again, or type the words you said.</p><textarea id="practice-response" aria-describedby="response-recovery-help" value={response} onChange={(event) => { updateResponse(event.target.value); browserTranscriptIncomplete.current = false; }} maxLength={4000} rows={3} disabled={busy || isPaused} /></div>}
+              {!isQuestionPreview && isRecording && <div id="practice-response" className="transcript-preview live-transcript" role="status" aria-live="polite"><span>Live transcript</span><p>{response.trim() || "Listening for your response…"}</p></div>}
+              {!isQuestionPreview && !isRecording && !transcriptNeedsReview && response.trim() && <div id="practice-response" className="transcript-preview" role="status" aria-live="polite"><span>What Maya heard</span><p>{response}</p></div>}
+              {!isQuestionPreview && recordedBlob && transcriptNeedsReview && <div className="transcript-preview"><label htmlFor="practice-response"><span>Your response</span></label><p id="response-recovery-help">Replay your recording above. You can try sending it again, or type the words you said.</p><textarea id="practice-response" aria-describedby="response-recovery-help" value={response} onChange={(event) => { updateResponse(event.target.value); browserTranscriptIncomplete.current = false; }} maxLength={4000} rows={3} disabled={busy || isPaused} /></div>}
               <div className="composer-footer">{recordedBlob && <>{transcriptNeedsReview && <button type="button" className="button button-quiet" onClick={() => void startRecording()} disabled={busy || isRecording || isPaused || microphoneStarting}>Record again</button>}<button type="submit" className="button button-gold" disabled={busy || isRecording || isPaused || preparationSeconds !== null || recordingFinalizing || submissionLock.current}>{busy ? "Sending…" : "Send Response"}</button></>}</div>
             </form>
           )}

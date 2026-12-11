@@ -6,6 +6,7 @@ import { normalizePracticePace, type PracticePace } from "./pace";
 export function validateRecoverySnapshot(value: unknown, sessionId?: string): PracticeSnapshot | null {
   if (!value || typeof value !== "object") return null;
   const snapshot = value as PracticeSnapshot;
+  if (snapshot.kind === "trial") return null;
   const pack = getLanguagePackDefinition(snapshot.languagePackId);
   if (!pack || snapshot.localeTag !== pack.pack.localeTag || !pack.objectives.some(item => item.id === snapshot.objectiveId)) return null;
   if (typeof snapshot.sessionId !== "string" || !/^[\w-]{1,80}$/.test(snapshot.sessionId) || (sessionId && snapshot.sessionId !== sessionId)) return null;
@@ -33,6 +34,7 @@ export interface PracticeBackup {
 }
 
 export function savePracticeBackup(backup: PracticeBackup): boolean {
+  if (backup.snapshot.kind === "trial") return false;
   try {
     localStorage.setItem(`opi_session_${backup.snapshot.sessionId}`, JSON.stringify(backup));
     localStorage.setItem("opi_last_session", JSON.stringify({ sessionId: backup.snapshot.sessionId, mode: backup.mode }));
