@@ -35,7 +35,7 @@
   --font-body: "DM Sans", Arial, sans-serif;
   --font-display: "DM Serif Display", Georgia, serif;
   --studio-paper: #fffaf0;
-  --studio-cobalt: #2459ed;
+  --studio-cobalt: var(--brand-blue);
   --studio-coral: #ff8067;
   --studio-mint: #c7f5dd;
 }
@@ -47,15 +47,17 @@ body { font-family: var(--font-body); background: var(--studio-paper); }
 .studio-app .workspace-page { background: transparent; }
 .studio-app .button { border-radius: 8px; font-weight: 700; }
 .studio-app .workspace-heading h1 { letter-spacing: -.045em; }
-.studio-app .site-footer { background: var(--navy-deep); }
+.studio-app .site-footer { background: var(--brand-blue); }
+.studio-app .main-nav :focus-visible,
+:is(.fluent-example-card, .preconversation-maya, .practice-studio-intro, .next-practice-card, .site-footer, .interview-countdown, .message-row.learner .message-bubble) :focus-visible { outline-color: var(--white); }
 
 /* One compact navigation group, with the original names and destinations. */
 @media (min-width: 681px) {
   .studio-app .site-header { min-height: 76px; flex-wrap: nowrap; }
-  .studio-app .main-nav { width: auto; height: auto; padding: 4px; order: initial; align-self: center; gap: 2px; overflow: visible; border-radius: 999px; background: var(--navy); }
+  .studio-app .main-nav { width: auto; height: auto; padding: 4px; order: initial; align-self: center; gap: 2px; overflow: visible; border-radius: 999px; background: var(--brand-blue); }
   .studio-app .main-nav a, .studio-app .main-nav .nav-back { min-height: 42px; padding: .5rem 1.1rem; flex: initial; gap: .35rem; border: 0; border-radius: 999px; color: #fff; font-size: .78rem; font-weight: 600; }
   .studio-app:has(.landing-page) .main-nav a, .studio-app:has(.landing-page) .main-nav .nav-back { color: #fff; }
-  .studio-app .main-nav a:hover, .studio-app .main-nav .nav-back:hover { background: #174573; color: #fff; }
+  .studio-app .main-nav a:hover, .studio-app .main-nav .nav-back:hover { background: var(--brand-blue); color: #fff; }
   .studio-app .main-nav a.active { background: var(--gold); color: var(--navy-deep); }
   .studio-app .main-nav :focus-visible { outline-color: var(--gold); outline-offset: 2px; }
 }
@@ -79,23 +81,23 @@ body { font-family: var(--font-body); background: var(--studio-paper); }
 .studio-landing .landing-intro { max-width: 40ch; margin-top: 1.7rem; color: #41566b; font-size: clamp(.95rem, 1.18vw, 1.08rem); line-height: 1.8; }
 .studio-landing .landing-actions { flex-direction: row; align-items: center; gap: .6rem; margin-top: 1.8rem; }
 .studio-landing .landing-primary-action, .studio-landing .landing-secondary-action { width: auto; min-height: 52px; padding: .8rem 1.2rem; border-radius: 8px; font-size: .9rem; font-weight: 700; }
-.studio-landing .landing-secondary-action { border-color: transparent; background: transparent; color: var(--navy-deep); }
-.studio-landing .landing-secondary-action:hover { background: #ffe6bd; color: var(--navy-deep); }
+.studio-landing .landing-secondary-action { border-color: transparent; background: transparent; color: var(--brand-blue); }
+.studio-landing .landing-secondary-action:hover { background: var(--studio-paper); color: var(--brand-blue); }
 .studio-landing .landing-primary-action:focus-visible, .studio-landing .landing-secondary-action:focus-visible { outline-color: var(--studio-cobalt); }
-.studio-landing .landing-secondary-action > span { width: 27px; height: 27px; display: grid; place-items: center; border: 1px solid var(--navy); border-radius: 50%; font-size: .6rem; }
+.studio-landing .landing-secondary-action > span { width: 27px; height: 27px; display: grid; place-items: center; border: 1px solid var(--brand-blue); border-radius: 50%; font-size: .6rem; }
 .studio-landing .landing-inspiration { max-width: 42ch; margin-top: 2.2rem; padding-left: .9rem; border-left: 3px solid var(--studio-coral); color: #41566b; font-size: .77rem; line-height: 1.8; }
-.studio-landing .landing-inspiration a { color: #004bad; }
-.studio-landing .landing-inspiration a:hover, .studio-landing .landing-inspiration a:focus-visible { color: var(--navy-deep); }
-.studio-landing .landing-photo { position: relative; min-width: 0; height: clamp(380px, 64vh, 650px); overflow: hidden; border: 7px solid var(--gold); border-radius: 88px 20px 76px 20px; background: #174573; box-shadow: 12px 12px 0 var(--studio-coral); }
+.studio-landing .landing-inspiration a { color: var(--brand-blue); }
+.studio-landing .landing-inspiration a:hover, .studio-landing .landing-inspiration a:focus-visible { color: var(--brand-blue); }
+.studio-landing .landing-photo { position: relative; min-width: 0; height: clamp(380px, 64vh, 650px); overflow: hidden; border: 7px solid var(--gold); border-radius: 88px 20px 76px 20px; background: var(--brand-blue); box-shadow: 12px 12px 0 var(--studio-coral); }
 .studio-landing .landing-background-visual { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; background-position: 68% bottom; background-size: cover; opacity: 1; }
 .studio-landing .tutorial-dialog { background: #fffcf6; border-radius: 20px; }
-.studio-landing .tutorial-kicker { color: #735818; letter-spacing: .15em; }
+.studio-landing .tutorial-kicker { color: var(--brand-blue); letter-spacing: .15em; }
 
 /* A single setup surface: a welcome from Maya, beside the actual controls. */
 .studio-app .compact-setup { min-height: calc(100svh - 81px); padding: 2.5rem 4.5vw; background: var(--studio-paper); }
 .compact-setup .session-setup-card.practice-studio { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.2fr); width: min(1050px, 100%); padding: 0; border: 1px solid #e1dbcd; border-radius: 22px; background: #fffdf8; box-shadow: 0 22px 65px #002e5f12; }
 .practice-studio-intro { min-width: 0; padding: clamp(1.75rem, 3.3vw, 3rem); display: flex; flex-direction: column; justify-content: space-between; gap: 2.5rem; border-radius: 21px 48px 0 21px; color: #fff; background: var(--studio-cobalt); }
-.practice-studio-intro .eyebrow { margin-bottom: 1.4rem; color: #fff0b8; font-size: .64rem; letter-spacing: .18em; }
+.practice-studio-intro .eyebrow { margin-bottom: 1.4rem; color: var(--white); font-size: .64rem; letter-spacing: .18em; }
 .practice-studio-intro h2 { margin: 0; color: #fff; font-size: clamp(2rem, 3vw, 2.7rem); font-weight: 600; line-height: 1.13; letter-spacing: -.045em; }
 .practice-studio-intro h2 em { display: block; margin-top: .15em; color: var(--gold); font-family: var(--font-display); font-weight: 400; letter-spacing: -.025em; }
 .practice-studio-invitation { max-width: 28ch; margin-top: 1.25rem; color: #edf2ff; font-size: .88rem; line-height: 1.75; }
@@ -120,8 +122,9 @@ body { font-family: var(--font-body); background: var(--studio-paper); }
 .compact-setup .practice-studio .pace-option:has(input:checked) { border-color: var(--studio-cobalt); background: var(--studio-cobalt); box-shadow: 0 0 0 1px var(--studio-cobalt); }
 .compact-setup .practice-studio .pace-option:has(input:checked) strong { color: #fff; }
 .compact-setup .practice-studio .pace-option:has(input:checked) small { color: #edf2ff; }
-.compact-setup .practice-studio .pace-option input[type="radio"] { accent-color: #0079b7; }
-.compact-setup .practice-studio .pace-option:has(input:focus-visible) { outline: 3px solid #0079b7; outline-offset: 3px; }
+.compact-setup .practice-studio .pace-option input[type="radio"] { accent-color: var(--brand-blue); }
+.compact-setup .practice-studio .pace-option:has(input:checked) input[type="radio"] { accent-color: var(--gold); }
+.compact-setup .practice-studio .pace-option:has(input:focus-visible) { outline: 3px solid var(--brand-blue); outline-offset: 3px; }
 .compact-setup .practice-studio .compact-setup-action { border-radius: 8px; min-height: 50px; margin-top: .2rem; }
 .compact-setup .practice-studio .form-error { color: #9b1c31; }
 .compact-setup .practice-studio .session-privacy-note { font-size: .7rem; color: #596c7b; }
@@ -142,7 +145,7 @@ body { font-family: var(--font-body); background: var(--studio-paper); }
 
 /* Recording state colors and the mobile composer geometry are kept intact. */
 .conversation-page .conversation-card { border: 1px solid #dad8ce; border-top: 0; border-radius: 16px; box-shadow: 0 16px 45px #002e5f0d; }
-.conversation-page .interviewer-bar:not(.paused) { background: var(--studio-cobalt); border-bottom-color: #173dba; }
+.conversation-page .interviewer-bar:not(.paused) { background: var(--studio-cobalt); border-bottom-color: var(--brand-blue); }
 .conversation-page .interviewer-bar strong, .conversation-page .interviewer-bar .conversation-timer:not(.expired) { color: #fff; }
 .conversation-page .interviewer-bar small { color: #edf2ff; }
 .conversation-page .interviewer-bar .conversation-timer.expired { color: #ffdee6; }
@@ -195,8 +198,13 @@ body { font-family: var(--font-body); background: var(--studio-paper); }
 }
 @media (max-width: 680px) {
   .studio-app .site-header { min-height: 66px; }
-  .studio-app .main-nav { background: #fffcf6; border-top-color: #d8d4c8; }
-  .studio-app .main-nav a.active { background: #fff1ba; }
+  .studio-app .main-nav { background: var(--brand-blue); border-top-color: var(--brand-blue); }
+  .studio-app .main-nav a, .studio-app .main-nav .nav-back,
+  .studio-app:has(.landing-page) .main-nav a, .studio-app:has(.landing-page) .main-nav .nav-back { color: var(--white); }
+  .studio-app .main-nav a:hover, .studio-app .main-nav .nav-back:hover { background: var(--brand-blue); color: var(--white); }
+  .studio-app .main-nav a.active { background: var(--gold); color: var(--navy); }
+  .studio-app .main-nav .nav-icon { color: var(--white); }
+  .studio-app .main-nav a.active .nav-icon { color: var(--navy); }
   .studio-app:has(.landing-page) { padding-bottom: calc(66px + env(safe-area-inset-bottom)); }
   .studio-landing .landing-hero { padding: 2.5rem 1.35rem 1.5rem; gap: 2rem; }
   .studio-landing .landing-hero::after { height: calc(clamp(235px, 64vw, 360px) + 2.5rem); }
@@ -227,7 +235,7 @@ body { font-family: var(--font-body); background: var(--studio-paper); }
   .studio-landing .landing-secondary-action { align-self: flex-start; }
   .practice-studio-intro { padding: 1.2rem; }
   .practice-studio-intro h2 { font-size: 1.65rem; }
-  .practice-studio-intro h2 em { color: #fff0b8; font-size: 1.35rem; }
+  .practice-studio-intro h2 em { color: var(--white); font-size: 1.35rem; }
   .practice-studio-partner .practice-studio-portrait { width: 58px; height: 58px; }
   .practice-studio-controls { padding: 1.3rem; }
 }

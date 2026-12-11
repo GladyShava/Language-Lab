@@ -9,7 +9,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#002e5f",
+  themeColor: "#2459ed",
 };
 
 const title = "Beyond Hello | AI-Guided Conversation Studio";
