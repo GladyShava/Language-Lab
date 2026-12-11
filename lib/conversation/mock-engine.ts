@@ -3,7 +3,7 @@ import { adjustInterviewStage, createAdaptivePrompt, createConnectedAdaptiveProm
 import { evaluateAdaptiveConversation } from "./adaptive-rubric";
 import { assessResponse, countAnsweredResponses, createRepairResponse } from "./response-assessment";
 import { getLocalizedInterviewScript } from "./interview-scripts";
-import { createLocalizedGroundedPrompt } from "./localized-grounding";
+import { createLocalizedGroundedPrompt, simplifyLocalizedQuestion } from "./localized-grounding";
 import { createSpanishFollowUp } from "./spanish-prompts";
 import { selectInterviewStage, type InterviewStage } from "./time-plan";
 import { analyzeResponseLanguageUse, createTargetLanguageRedirect } from "./target-language";
@@ -67,8 +67,10 @@ export class MockConversationProvider implements ConversationProvider {
     const repairIntent = conversationRepairIntent(latest, context.localeTag);
     if (repairIntent) {
       const question = lastMeaningfulQuestion(context.turns);
-      const clarified = repairIntent === "clarify" && /^en(?:-|$)/i.test(context.localeTag)
-        ? simplifyConversationQuestion(question, context.turns) : question;
+      const clarified = repairIntent === "clarify"
+        ? /^en(?:-|$)/i.test(context.localeTag) ? simplifyConversationQuestion(question, context.turns)
+          : simplifyLocalizedQuestion(context.localeTag, question, context.turns)
+        : question;
       return `${localizedRepairLead(context.localeTag)} ${clarified}`;
     }
     const learnerTurns = allLearnerTurns.filter(turn => !conversationRepairIntent(turn.text, context.localeTag));
@@ -86,11 +88,10 @@ export class MockConversationProvider implements ConversationProvider {
         const stage = adjustInterviewStage(selectInterviewStage(context.timing, answeredCount), profile.currentStage);
         return createSpanishFollowUp(context.turns, stage);
       }
-      if (responseUnits(latest, context.localeTag) < 6) return localized.elaborate;
       const answeredCount = learnerTurns.filter((turn) => !transcriptUnavailable(turn.text) && analyzeResponseLanguageUse(turn.text, context.localeTag).status !== "mixed_language" && responseUnits(turn.text, context.localeTag) >= 6).length;
       const profile = evaluateAdaptiveConversation(context.turns, context.localeTag);
       const stage = adjustInterviewStage(selectInterviewStage(context.timing, answeredCount), profile.currentStage);
-      return createLocalizedGroundedPrompt(context.localeTag, latest, stage, learnerTurns.length);
+      return createLocalizedGroundedPrompt(context.localeTag, latest, stage, learnerTurns.length, context.turns);
     }
     const currentPrompt = [...context.turns].reverse().find((turn) => turn.role === "coach")?.text ?? "";
     if (transcriptUnavailable(latest)) {
@@ -98,9 +99,15 @@ export class MockConversationProvider implements ConversationProvider {
     }
     const assessment = assessResponse(currentPrompt, latest);
     if (assessment.outcome !== "answered") {
-      if (!assessment.noUsableSpeech && assessment.promptKind !== "introduction") {
-        const expansion = createGroundedExpansionPrompt(evaluateAdaptiveConversation(context.turns, context.localeTag), latest, context.turns);
-        if (expansion) return expansion;
+      if (!assessment.noUsableSpeech) {
+        const profile = evaluateAdaptiveConversation(context.turns, context.localeTag);
+        if (assessment.promptKind !== "introduction") {
+          const expansion = createGroundedExpansionPrompt(profile, latest, context.turns);
+          if (expansion) return expansion;
+        }
+        // A brief name, occupation, place, or interest is still usable content.
+        // Continue from it instead of sending the same introduction/retry again.
+        return createConnectedAdaptivePrompt("warmup", profile, latest, context.turns);
       }
       return createRepairResponse(assessment);
     }

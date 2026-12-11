@@ -191,7 +191,7 @@ const generalTopics: readonly EnglishTopic[] = [
   },
   {
     id: "work-studies", subject: "your work or studies", clarification: "What do you do for work or study, and what do you like about it?",
-    match: /\b(work|job|career|company|profession|study|studies|student|school|university|class)\b|\b(?:my|a|the|this|that)\s+course\b|\bcourse\s+(?:at|in|on|about)\b/i,
+    match: /\b(work|job|career|company|profession|study|studies|student|school|university|class)\b|\b(?:my|a|the|this|that)\s+course\b|\bcourse\s+(?:at|in|on|about)\b|\b(?:I am|I'm|I work as)\s+(?:an?\s+)?(?:engineer|teacher|nurse|accountant|doctor|designer|programmer|researcher|lawyer|artist|farmer|chef|manager)\b/i,
     questions: {
       warmup: ["What do you enjoy most about your work or studies, and why?", "What is a typical day in your work or studies like?"],
       experience: ["Tell me about a specific experience that made your work or studies meaningful.", "Describe a time you learned something useful in your work or studies. How did you use it?"],

@@ -33,7 +33,7 @@ const introduction = "Hi Alex, my name is Maya. I will be your interviewer today
 const actualIntroduction = "Hi, Maya. Thank you for interviewing me today. My name is Alex Morgan. I am 30 years old.";
 const confusion = "I don’t know, but I think I don’t understand your question.";
 const assertNatural = (question) => {
-  assert.doesNotMatch(question, /[“”«»]|You began to address|my question was|need a little more detail|Hi, Maya|understand about/i);
+  assert.doesNotMatch(question, /[“”«»]|You began to address|my question was|need a little more detail|Hi, Maya|\bunderstand about\b/i);
 };
 
 test("uses the complete introduction and asks a comfortable question after name and age", async () => {

@@ -64,17 +64,13 @@ test("student accounts use a unique ASU email and hashed password fields", async
   assert.match(schema, /student_profiles_asu_email_idx/);
 });
 
-test("builds a unique 2,000-question Maya bank and keeps the PDF feedback-only", async () => {
-  const [bank, report, reportRoute] = await Promise.all([
+test("builds a unique 2,000-question Maya bank and keeps PDF feedback free of proficiency scores", async () => {
+  const [bank, report] = await Promise.all([
     readFile(new URL("lib/conversation/question-bank.ts", root), "utf8"),
     readFile(new URL("lib/report/practice-report.ts", root), "utf8"),
-    readFile(new URL("app/api/practice/report/route.ts", root), "utf8"),
   ]);
   assert.match(bank, /conversationQuestionBank\.length !== 2000/);
   assert.match(bank, /new Set\(conversationQuestionBank/);
   assert.doesNotMatch(report, /section\("Conversation transcript"\)/);
-  for (const title of ["Observed strengths", "Next practice task"]) assert.ok(report.includes(`section("${title}")`));
   assert.doesNotMatch(report, /overallScore|currentStage|rubricDimensionDefinitions/);
-  assert.doesNotMatch(report, /fontkit|unicodeFontBytes/);
-  assert.doesNotMatch(reportRoute, /NotoSansCJK|\/fonts\//);
 });

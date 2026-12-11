@@ -1,5 +1,5 @@
 import { findEnglishTopic, type EnglishTopic } from "./english-topics";
-import { conversationRepairIntent, lastMeaningfulQuestion } from "./conversation-repair";
+import { conversationRepairIntent, lastMeaningfulQuestion, pickUnaskedQuestion } from "./conversation-repair";
 import type { AdaptiveRubricProfile, AdaptiveStage } from "./adaptive-rubric";
 import type { InterviewStage } from "./time-plan";
 
@@ -75,9 +75,10 @@ function resolvedTopic(response: string, transcript: readonly { role: string; te
   const currentQuestionTopic = findEnglishTopic(lastMeaningfulQuestion(transcript));
   // A generic word in our own role-play (for example "student") must not replace
   // the learner's established subject. The coach question supplies missing context.
-  const priorTopic = previous ?? currentQuestionTopic;
+  const priorTopic = previous?.id === "family" && currentQuestionTopic && currentQuestionTopic.id !== "family"
+    ? currentQuestionTopic : previous ?? currentQuestionTopic;
   const dependent = /^(?:it|that|this|they|yes|no|because|since|when)\b/i.test(response.trim());
-  const familyDetail = /^my (?:grandmother|grandfather|mother|father|teacher)\b.*\b(?:taught|showed|helped)\b/i.test(response.trim());
+  const familyDetail = /^my (?:grandmother|grandfather|mother|father|teacher|sister|brother|friend)\b.*\b(?:taught|showed|helped|helps|help|cuts|prepares|cooks)\b/i.test(response.trim());
   if (priorTopic && (dependent && !topic || familyDetail && (!topic || topic.id === "family"))) return priorTopic;
   return topic ?? priorTopic ?? null;
 }
@@ -97,6 +98,52 @@ const comfortableQuestions = [
   "What are you looking forward to this week?",
 ] as const;
 
+function continuingQuestions(subject?: string): string[] {
+  if (subject) return [
+    `What is one detail about ${subject} that you would like me to picture clearly?`,
+    `How does ${subject} fit into your everyday life?`,
+    `What first drew your attention to ${subject}?`,
+    `What have you learned through ${subject}?`,
+    `How has your view of ${subject} changed over time?`,
+    `What would you explain first to someone unfamiliar with ${subject}?`,
+    `What is one small decision connected with ${subject}, and how do you make it?`,
+    `What is something people might misunderstand about ${subject}?`,
+    `What would you like to find out next about ${subject}?`,
+    `How would you compare ${subject} now with your earliest experience of it?`,
+    `What makes a good experience of ${subject} different from a difficult one?`,
+    `What advice about ${subject} would you give, and what experience supports it?`,
+    `If you could change one aspect of ${subject}, what would you choose?`,
+    `What would you keep the same about ${subject}, and why?`,
+    `Which part of ${subject} deserves more attention than it usually gets?`,
+    `What would you ask someone whose experience of ${subject} differs from yours?`,
+    `What would you like other people to understand better about ${subject}?`,
+    `How might ${subject} be different for you in the future?`,
+  ];
+  return [
+    "What is one detail from your answer that you would like to explain a little more?",
+    "Can you give a real example of what you have just described?",
+    "What part of that stands out to you most?",
+    "How does what you have described fit into your everyday life?",
+    "What would help someone unfamiliar with the subject understand it?",
+    "Has your view of what you described changed over time?",
+    "What would you like someone to ask you about this?",
+    "What is one thing you would like to find out about this subject?",
+    "How would you explain the same idea to someone with a different experience?",
+    "What is one connection between this and something else that matters to you?",
+    "What would you keep the same, and what would you change about what you described?",
+    "What would you like to add before we choose the next part of the conversation?",
+    "Which part of your answer would you like us to explore next?",
+    "What is one question about this that you have not yet had a chance to answer?",
+  ];
+}
+
+const topicTransitions = [
+  "Which part of this subject would you like to take further?",
+  "What question would you ask another person about this subject?",
+  "Would you like to stay with this subject or introduce another interest?",
+  "What would you like to tell me about the subject you have chosen?",
+];
+
 export function createConnectedAdaptivePrompt(
   stage: InterviewStage,
   profile: AdaptiveRubricProfile,
@@ -104,10 +151,14 @@ export function createConnectedAdaptivePrompt(
   transcript: readonly { role: string; text: string }[] = [],
 ): string {
   if (stage === "wrap") return createAdaptivePrompt(stage, profile);
-  const asked = transcript.filter(turn => turn.role === "coach").map(turn => normalizeQuestion(turn.text));
-  const pick = (questions: readonly string[]) => questions.find(question => !asked.some(previous => previous.endsWith(normalizeQuestion(question))));
+  const coachTurns = transcript.filter(turn => turn.role === "coach").map(turn => turn.text);
+  const pick = (questions: readonly string[]) => pickUnaskedQuestion(questions, coachTurns);
   const topic = resolvedTopic(latestResponse, transcript);
-  if (!topic) return pick(comfortableQuestions) ?? comfortableQuestions[0];
+  if (!topic) {
+    const introduction = /tell me about yourself|learn about you|details about you/i.test(lastMeaningfulQuestion(transcript));
+    return pick([...(introduction ? comfortableQuestions : []), ...continuingQuestions(), ...topicTransitions])
+      ?? "We have explored several sides of this subject. What would you like to carry into your next practice?";
+  }
 
   const pressure = adaptiveStageBehaviors[profile.currentStage].followUpPressure;
   const alreadyDescribedExperience = /\b(?:last (?:week|month|year|time)|yesterday|ago|i (?:asked|changed|moved|ordered|realized|switched|visited|took|helped)|we (?:moved|agreed|used|planned))\b/i.test(latestResponse)
@@ -126,11 +177,12 @@ export function createConnectedAdaptivePrompt(
     `What would you most like to explore next about ${topic.subject}?`,
     `Is there another side of ${topic.subject} that you would like to discuss?`,
     `What question about ${topic.subject} would you like us to explore together?`,
-    ...comfortableQuestions,
+    ...continuingQuestions(topic.subject),
+    ...topicTransitions,
   ];
   const nextTopic = "What would you like to talk about next?";
-  const question = pick([...candidates, ...bridges])
-    ?? (asked.at(-1) === normalizeQuestion(nextTopic) ? "Which interest would you like to explore in our next question?" : nextTopic);
+  const question = pick([...candidates, ...bridges, nextTopic])
+    ?? "We have explored several sides of this subject. What would you like to carry into your next practice?";
   return `${answerStudentQuestion(latestResponse)}${question}`;
 }
 
@@ -144,7 +196,8 @@ export function simplifyConversationQuestion(prompt: string, transcript: readonl
   const topic = findEnglishTopic(prompt)
     ?? transcript.filter(turn => turn.role === "learner" && !conversationRepairIntent(turn.text)).reverse()
       .map(turn => findEnglishTopic(turn.text)).find((item): item is EnglishTopic => item !== null);
-  return topic?.clarification ?? comfortableQuestions[0];
+  if (topic) return pickUnaskedQuestion([topic.clarification, `Tell me one thing about ${topic.subject}.`, ...topic.questions.warmup], transcript.filter(turn => turn.role === "coach").map(turn => turn.text)) ?? topic.clarification;
+  return "Tell me one simple detail about what you have in mind.";
 }
 
 /** Invite a little more on the same subject without counting a short reply as developed. */
@@ -160,11 +213,10 @@ export function createGroundedExpansionPrompt(
   if (latestTopic && latestResponse.split(/\s+/).length >= 10 && latestTopic.id !== currentTopic?.id) {
     return createConnectedAdaptivePrompt("description", profile, latestResponse, transcript);
   }
-  const asked = transcript.filter(turn => turn.role === "coach").map(turn => normalizeQuestion(turn.text));
-  const pick = (questions: readonly string[]) => questions.find(question => !asked.some(previous => previous.endsWith(normalizeQuestion(question))));
+  const pick = (questions: readonly string[]) => pickUnaskedQuestion(questions, transcript.filter(turn => turn.role === "coach").map(turn => turn.text));
   if (!latestTopic && /\b(?:experience|memorable event|what happened|recent time)\b/i.test(currentQuestion)) {
     return pick(["What do you remember most clearly about that experience?", "What happened next during that experience?", "How did you feel at the time?"])
-      ?? "What else do you remember about the experience?";
+      ?? pick(continuingQuestions()) ?? null;
   }
   if (!topic) return null;
   const connected = topic.id === "photography" && /\bbirds?\b/i.test(latestResponse)
@@ -172,7 +224,8 @@ export function createGroundedExpansionPrompt(
   return pick([...connected, topic.clarification, ...topic.questions.warmup,
     `What is one detail you would like to share about ${topic.subject}?`,
     `What do you find most interesting about ${topic.subject}?`,
-  ]) ?? `What else would you like to share about ${topic.subject}?`;
+    ...topic.questions.experience, ...continuingQuestions(topic.subject), ...topic.questions.opinion, ...topicTransitions,
+  ]) ?? null;
 }
 
 export function adjustInterviewStage(stage: InterviewStage, coachingStage: AdaptiveStage): InterviewStage {

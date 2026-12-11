@@ -22,6 +22,45 @@ async function loadWorker(label) {
 const runtimeEnv = { ASSETS: { fetch: async () => new Response("Not found", { status: 404 }) } };
 const runtimeContext = { waitUntil() {}, passThroughOnException() {} };
 
+// Read the glyphs actually drawn by pdf-lib, using each embedded font's
+// ToUnicode map. This catches missing/garbled learner excerpts as well as a
+// PDF that is syntactically valid but omits the promised feedback.
+async function practicePdfText(bytes) {
+  const { PDFDocument, PDFDict, PDFName, PDFArray, decodePDFRawStream } = await import("pdf-lib");
+  const document = await PDFDocument.load(bytes);
+  const text = [];
+  for (const page of document.getPages()) {
+    const fonts = page.node.Resources().lookup(PDFName.of("Font"), PDFDict);
+    const maps = new Map();
+    for (const [name, reference] of fonts.entries()) {
+      const font = document.context.lookup(reference, PDFDict);
+      const toUnicode = font.get(PDFName.of("ToUnicode"));
+      if (!toUnicode) continue;
+      const cmap = new TextDecoder().decode(decodePDFRawStream(document.context.lookup(toUnicode)).decode());
+      const chars = new Map();
+      for (const block of cmap.matchAll(/beginbfchar([\s\S]*?)endbfchar/g)) {
+        for (const match of block[1].matchAll(/<([0-9a-f]+)>\s*<([0-9a-f]+)>/gi)) {
+          const units = match[2].match(/.{4}/g).map(unit => Number.parseInt(unit, 16));
+          chars.set(match[1].toUpperCase(), String.fromCharCode(...units));
+        }
+      }
+      maps.set(name.toString().slice(1), chars);
+    }
+    const contents = page.node.Contents();
+    const references = contents instanceof PDFArray ? contents.asArray() : [contents];
+    let activeFont;
+    for (const reference of references) {
+      const operators = new TextDecoder().decode(decodePDFRawStream(document.context.lookup(reference)).decode());
+      for (const match of operators.matchAll(/\/([^\s]+)\s+[\d.]+\s+Tf|<([0-9a-f]+)>\s*Tj/gi)) {
+        if (match[1]) { activeFont = maps.get(match[1]); continue; }
+        if (activeFont) text.push((match[2].match(/.{4}/g) ?? []).map(code => activeFont.get(code.toUpperCase()) ?? "\uFFFD").join(""));
+        else text.push(new TextDecoder("windows-1252").decode(Uint8Array.from(Buffer.from(match[2], "hex"))));
+      }
+    }
+  }
+  return { document, text: text.join(" ").replace(/\s+/g, " ").trim() };
+}
+
 async function startAdaptiveSession(worker, label = "Alex") {
   const response = await worker.fetch(new Request("http://localhost/api/practice", {
     method: "POST",
@@ -91,6 +130,42 @@ test("keeps the learner's topic after six responses without vocabulary correctio
     assert.doesNotMatch(prompt, /hometown|that place|education policy|airport|You mentioned supporting others|You described|You connected/i);
     assert.match(prompt, /photograph|activity|patient|taking|what would you like|my question/i);
   }
+});
+
+test("advances saved conversations after successive brief answers while retries remain idempotent", async () => {
+  const worker = await loadWorker("brief-answer-repetition-regression");
+  let session = await startAdaptiveSession(worker);
+  const answers = ["My name is Alex.", "I am an engineer.", "I live in Harare."];
+  const questions = [];
+  const normalizeQuestion = text => text.toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  for (const [index, answer] of answers.entries()) {
+    const responseId = crypto.randomUUID();
+    const body = { action: "respond", sessionId: session.snapshot.sessionId, storageMode: session.storageMode, snapshot: session.snapshot, responseId, text: answer, practiceMinutes: 15, remainingSeconds: 800 - index * 15 };
+    const post = () => worker.fetch(new Request("http://localhost/api/practice", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }), runtimeEnv, runtimeContext);
+    const response = await post();
+    assert.equal(response.status, 200);
+    const result = await response.json();
+    assert.equal(result.turns[0].id, responseId);
+    assert.equal(result.turns[0].text, answer);
+    assert.equal(result.snapshot.turns.length, 1 + (index + 1) * 2);
+    assert.deepEqual(result.snapshot.turns.filter(turn => turn.role === "learner").map(turn => turn.text), answers.slice(0, index + 1));
+    const question = result.turns[1].text;
+    assert.doesNotMatch(question, /tell me about yourself|learn about you|details about you/i);
+    assert.ok(!questions.some(previous => normalizeQuestion(previous) === normalizeQuestion(question)), `A new recorded answer should get a new follow-up: ${question}`);
+    if (index === 1) assert.match(question, /work|engineer|job|studies/i);
+    if (index === 2) assert.match(question, /place|live|city|Harare|hometown/i);
+    assert.ok(result.rubricProfile.responseHistory.every(item => item.signals.directness !== "answered"), "Conversational progress must not relabel brief answers as developed proficiency evidence");
+    const retryResponse = await post();
+    assert.equal(retryResponse.status, 200);
+    const retried = await retryResponse.json();
+    assert.deepEqual(retried.snapshot.turns, result.snapshot.turns, "Retrying the same response must not duplicate its question or answer");
+    assert.equal(retried.turns[1].text, question);
+    questions.push(question);
+    session = result;
+  }
+  const saved = await worker.fetch(new Request(`http://localhost/api/practice?sessionId=${session.snapshot.sessionId}&mode=${session.storageMode}`), runtimeEnv, runtimeContext);
+  assert.equal(saved.status, 200);
+  assert.deepEqual((await saved.json()).snapshot.turns, session.snapshot.turns);
 });
 
 async function reachAdvancedStage(worker) {
@@ -594,7 +669,7 @@ test("advances through unused localized questions after answered turns", async (
   assert.equal(new Set(questions).size, questions.length);
 });
 
-test("keeps accented Spanish transcripts out of PDF font selection and recognizes Spanish reasons", async () => {
+test("includes accented Spanish evidence in a one-page report without requesting a remote font", async () => {
   const worker = await loadWorker("spanish-report-font-regression");
   const post = body => worker.fetch(new Request("http://localhost/api/practice", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }), runtimeEnv, runtimeContext);
   const start = await (await post({ action: "start", languagePackId: "lang_es_es_v1", participantName: "Ana" })).json();
@@ -610,14 +685,89 @@ test("keeps accented Spanish transcripts out of PDF font selection and recognize
   try {
     const response = await worker.fetch(new Request("http://localhost/api/practice/report", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ snapshot: completed.snapshot }) }), runtimeEnv, runtimeContext);
     assert.equal(response.status, 200);
-    const { PDFDocument, PDFDict, PDFName } = await import("pdf-lib");
-    const document = await PDFDocument.load(await response.arrayBuffer());
+    const { document, text } = await practicePdfText(await response.arrayBuffer());
     assert.equal(document.getPageCount(), 1);
-    const fonts = document.context.enumerateIndirectObjects().map(([, object]) => object).filter(object => object instanceof PDFDict && object.get(PDFName.of("Type"))?.toString() === "/Font");
-    assert.equal(fonts.length, 2);
-    assert.ok(fonts.every(font => font.get(PDFName.of("Subtype"))?.toString() === "/Type1"));
+    assert.match(text, /administración/);
+    assert.match(text, /porque me interesa trabajar con otras personas/);
+    assert.match(text, /compañeros/);
+    assert.doesNotMatch(text, /\uFFFD|overall score|proficiency rating|\d\s*\/\s*5/i);
     assert.equal(fontRequests, 0);
   } finally { globalThis.fetch = originalFetch; }
+});
+
+test("renders Japanese and Chinese learner excerpts with their actual Unicode glyphs", async () => {
+  const worker = await loadWorker("unicode-practice-report-evidence");
+  const originalFetch = globalThis.fetch;
+  let fontRequests = 0;
+  const fontBytes = await readFile(new URL("../public/fonts/noto-cjk-report.ttf", import.meta.url));
+  globalThis.fetch = async (input, init) => {
+    const url = new URL(String(input.url ?? input));
+    if (url.pathname === "/fonts/noto-cjk-report.ttf") {
+      assert.equal(url.origin, "http://localhost", "Learner excerpts should not trigger a font request to an unrelated host");
+      fontRequests++;
+      return new Response(fontBytes, { headers: { "content-type": "font/ttf" } });
+    }
+    return originalFetch(input, init);
+  };
+  try {
+    for (const [languagePackId, localeTag, objectiveId, answer] of [
+      ["lang_ja_jp_v1", "ja-JP", "obj_ja_warmup", "私は料理が好きです。週末は妹とスープを作ります。"],
+      ["lang_zh_cn_v1", "zh-CN", "obj_zh_warmup", "我喜欢做饭，因为做饭让我放松。我有两个姐姐。"],
+    ]) {
+      const snapshot = {
+        sessionId: crypto.randomUUID(), languagePackId, localeTag, objectiveId, title: "Practice conversation", status: "completed",
+        turns: [
+          { id: crypto.randomUUID(), role: "coach", text: "Tell me about an activity you enjoy.", sequence: 1, occurredAt: "2026-12-11T12:00:00.000Z" },
+          { id: crypto.randomUUID(), role: "learner", text: answer, sequence: 2, occurredAt: "2026-12-11T12:00:12.000Z" },
+        ],
+      };
+      const response = await worker.fetch(new Request("http://localhost/api/practice/report", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ snapshot }) }), runtimeEnv, runtimeContext);
+      assert.equal(response.status, 200);
+      const { document, text } = await practicePdfText(await response.arrayBuffer());
+      assert.equal(document.getPageCount(), 1);
+      assert.ok(text.replace(/\s/g, "").includes(answer), `Report must retain the actual ${localeTag} answer`);
+      assert.doesNotMatch(text, /\uFFFD/);
+      const { PDFDict, PDFName, decodePDFRawStream } = await import("pdf-lib");
+      const descriptors = document.context.enumerateIndirectObjects().map(([, object]) => object)
+        .filter(object => object instanceof PDFDict && object.get(PDFName.of("Type"))?.toString() === "/FontDescriptor");
+      let embeddedFonts = 0;
+      for (const descriptor of descriptors) {
+        assert.ok(!descriptor.has(PDFName.of("FontFile3")), "Do not regress to fontkit's malformed CFF subsets");
+        const reference = descriptor.get(PDFName.of("FontFile2"));
+        if (!reference) continue;
+        embeddedFonts++;
+        const bytes = decodePDFRawStream(document.context.lookup(reference)).decode();
+        const signature = [...bytes.slice(0, 4)].join(",");
+        assert.ok(signature === "0,1,0,0" || signature === "116,114,117,101", "The embedded glyph program must have a valid TrueType sfnt signature, not WOFF2 or raw CFF");
+        const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+        const tags = Array.from({ length: view.getUint16(4) }, (_, index) => new TextDecoder().decode(bytes.slice(12 + index * 16, 16 + index * 16)));
+        assert.ok(tags.includes("glyf") && tags.includes("maxp"), "The embedded TrueType font must include glyph outlines and glyph count tables");
+      }
+      assert.ok(embeddedFonts >= 2, "Both the report font and CJK glyphs must be embedded for portable viewing");
+    }
+    assert.ok(fontRequests >= 1, "The CJK font should be loaded when a Latin font cannot render the evidence");
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test("keeps a long answer's evidence, refined version, and next task on one readable page", async () => {
+  const worker = await loadWorker("long-evidence-practice-report");
+  const answer = "Um, I enjoy cooking because it gives me time to focus on a practical activity after work. For example, last Sunday my sister and I prepared a vegetable soup and compared two different recipes. First we checked what was already in the kitchen, then we chose the ingredients together and divided the preparation between us. "
+    + "I learned that agreeing on a plan before starting made it easier to work together, and I would like to try another recipe with her soon. ".repeat(12);
+  const snapshot = {
+    sessionId: crypto.randomUUID(), languagePackId: "lang_en_us_v1", localeTag: "en-US", objectiveId: "obj_en_warmup", title: "Practice conversation", status: "completed",
+    turns: [
+      { id: crypto.randomUUID(), role: "coach", text: "Tell me about an activity you enjoy.", sequence: 1, occurredAt: "2026-12-11T12:00:00.000Z" },
+      { id: crypto.randomUUID(), role: "learner", text: answer, sequence: 2, occurredAt: "2026-12-11T12:00:12.000Z" },
+    ],
+  };
+  const response = await worker.fetch(new Request("http://localhost/api/practice/report", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ snapshot }) }), runtimeEnv, runtimeContext);
+  assert.equal(response.status, 200);
+  const { document, text } = await practicePdfText(await response.arrayBuffer());
+  assert.equal(document.getPageCount(), 1);
+  assert.match(text, /vegetable soup/);
+  assert.match(text, /Your next practice/);
+  assert.match(text, /excerpt/i, "Shortened source material must be identified as an excerpt");
+  assert.doesNotMatch(text, /overall score|proficiency rating|\uFFFD/i);
 });
 
 test("continues a Spanish conversation after brief replies and retains the cooking context", async () => {

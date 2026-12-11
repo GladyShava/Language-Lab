@@ -3,11 +3,22 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import ts from "typescript";
 
-async function loadModule(path) {
-  const source = await readFile(new URL(path, import.meta.url), "utf8");
-  const { outputText } = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ES2022 } });
-  return import(`data:text/javascript;base64,${Buffer.from(outputText).toString("base64")}`);
+const moduleUrls = new Map();
+async function moduleUrl(url) {
+  if (moduleUrls.has(url.href)) return moduleUrls.get(url.href);
+  const loading = (async () => {
+    const source = await readFile(url, "utf8");
+    let { outputText } = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ES2022 } });
+    for (const match of [...outputText.matchAll(/from\s+["'](\.[^"']+)["']/g)]) {
+      const imported = await moduleUrl(new URL(`${match[1]}.ts`, url));
+      outputText = outputText.replaceAll(`"${match[1]}"`, JSON.stringify(imported)).replaceAll(`'${match[1]}'`, JSON.stringify(imported));
+    }
+    return `data:text/javascript;base64,${Buffer.from(outputText).toString("base64")}`;
+  })();
+  moduleUrls.set(url.href, loading);
+  return loading;
 }
+const loadModule = async path => import(await moduleUrl(new URL(path, import.meta.url)));
 
 test("selects a Spanish voice ahead of English voices and preserves the requested region", async () => {
   const { selectMayaVoice } = await loadModule("../lib/speech/browser-voice.ts");

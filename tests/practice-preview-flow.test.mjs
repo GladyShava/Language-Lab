@@ -29,7 +29,7 @@ const invitation = "You can try another question, or, whenever you feel ready, s
 // Exercise the actual component and helpers, with browser APIs at the boundary.
 // This renderer retains hook state and runs changed effects/cleanups; it never
 // reads implementation text or reaches into the component's private state.
-function practiceBrowser() {
+function practiceBrowser({ fullAnswers = [], fullQuestions = [] } = {}) {
   const slots = [];
   const timers = new Map();
   const writes = [];
@@ -54,6 +54,7 @@ function practiceBrowser() {
   let tree;
   let now = 100_000;
   let serial = 0;
+  let fullResponseIndex = 0;
   const previous = {
     snapshot: { sessionId: "earlier-full", languagePackId: packs[0].pack.id, localeTag: "en-US", objectiveId: packs[0].objectives[0].id, title: "Earlier practice", status: "completed", turns: [] },
     mode: "memory",
@@ -164,6 +165,21 @@ function practiceBrowser() {
         snapshot: { sessionId: "fresh-full-session", languagePackId: pack.pack.id, localeTag: pack.pack.localeTag, objectiveId: pack.objectives[0].id, title: pack.objectives[0].title, status: "active", turns: [{ id: "fresh-opening", role: "coach", sequence: 1, text: "A fresh full conversation begins here.", occurredAt: "2026-12-11T15:00:00.000Z" }] },
         storageMode: "memory",
       }) };
+    }
+    if (fullAnswers.length && url === "/api/transcription") {
+      assert.ok(fullAnswers[fullResponseIndex], "Each recorded answer has its own transcript");
+      return { ok: true, json: async () => ({ text: fullAnswers[fullResponseIndex] }) };
+    }
+    if (fullAnswers.length && url === "/api/practice" && body.action === "respond") {
+      assert.equal(body.text, fullAnswers[fullResponseIndex]);
+      const learner = { id: body.responseId, role: "learner", sequence: body.snapshot.turns.length + 1, text: body.text, occurredAt: "2026-12-11T15:01:00.000Z" };
+      const coach = { id: `fresh-follow-up-${fullResponseIndex}`, role: "coach", sequence: learner.sequence + 1, text: fullQuestions[fullResponseIndex], occurredAt: "2026-12-11T15:01:01.000Z" };
+      assert.ok(coach.text, "The practice endpoint returns a new question for this answer");
+      fullResponseIndex++;
+      return { ok: true, json: async () => ({ snapshot: { ...body.snapshot, turns: [...body.snapshot.turns, learner, coach] }, turns: [learner, coach], storageMode: "memory" }) };
+    }
+    if (fullAnswers.length && url === "/api/practice/recording") {
+      return { ok: true, status: 201, headers: { get() { return null; } }, text: async () => JSON.stringify({ recording: { playbackUrl: `/recordings/${body.get("messageId")}` } }) };
     }
     throw new Error(`Unexpected request during trial: ${url}`);
   };
@@ -322,9 +338,9 @@ function practiceBrowser() {
     await form.props.onSubmit({ preventDefault() {} });
     await settle();
   }
-  async function setup({ minutes = 13, pace = "medium", startTrial = true } = {}) {
+  async function setup({ minutes = 13, pace = "medium", startTrial = true, languagePackId = packs[1].pack.id } = {}) {
     await settle();
-    await changeSettings({ firstName: "Alex", languagePackId: packs[1].pack.id, minutes, pace });
+    await changeSettings({ firstName: "Alex", languagePackId, minutes, pace });
     await continueSetup();
     if (!startTrial) return;
     for (let step = 0; step < 3; step += 1) await click("Next");
@@ -338,7 +354,7 @@ function practiceBrowser() {
     await settle();
   }
   return {
-    setup, changeSettings, continueSetup, sendTrial, click, settle, advance, button, byId, nodes, text,
+    setup, changeSettings, continueSetup, sendTrial, click, settle, advance, until, button, byId, nodes, text,
     requests, writes, navigation, played, stored, originalStorage, captures, revoked, backRegistrations,
     get practiceBackAction() { return practiceBackAction; },
     async headerBack() {
@@ -489,4 +505,35 @@ test("the registered header Back action returns from a later instruction without
   assert.equal(saved.practiceMinutes, 9);
   assert.equal(saved.remainingSeconds, 9 * 60);
   assert.equal(browser.practiceBackAction, null);
+});
+
+test("two full spoken responses play only their newly returned questions and use fresh response identifiers", async (t) => {
+  const fullAnswers = ["My name is Alex.", "I am an engineer."];
+  const fullQuestions = ["What do you enjoy doing in your free time?", "What do you enjoy about your work as an engineer?"];
+  const browser = practiceBrowser({ fullAnswers, fullQuestions });
+  t.after(() => browser.dispose());
+  await browser.setup({ minutes: 5, pace: "fast", startTrial: false, languagePackId: packs[0].pack.id });
+  for (let step = 0; step < 3; step++) await browser.click("Next");
+  await browser.click("Start Conversation");
+  for (const [index, question] of fullQuestions.entries()) {
+    await browser.until(() => browser.button("Send Response")?.props.onClick && !browser.button("Send Response").props.disabled, "the full conversation microphone becomes ready");
+    browser.captures.at(-1).detectSpeech();
+    await browser.click("Send Response");
+    await browser.until(() => browser.played.includes(question), "the current response receives its new spoken follow-up");
+    await browser.advance(1000);
+    const submissions = browser.requests.filter(request => request.url === "/api/practice" && request.body.action === "respond");
+    assert.equal(submissions.length, index + 1);
+    assert.equal(submissions[index].body.text, fullAnswers[index]);
+    assert.equal(submissions[index].body.snapshot.turns.length, 1 + index * 2);
+    assert.equal(browser.played.filter(text => text === question).length, 1, "Normal state updates must not replay Maya's question");
+  }
+  const submissions = browser.requests.filter(request => request.url === "/api/practice" && request.body.action === "respond");
+  assert.notEqual(submissions[0].body.responseId, submissions[1].body.responseId, "A new learner answer must not be mistaken for a retry of the previous answer");
+  assert.deepEqual(submissions[1].body.snapshot.turns.filter(turn => turn.role === "learner").map(turn => turn.text), [fullAnswers[0]]);
+  assert.deepEqual(browser.played, ["A fresh full conversation begins here.", ...fullQuestions]);
+  assert.equal(browser.requests.filter(request => request.url === "/api/transcription").length, 2);
+  assert.equal(browser.requests.filter(request => request.url === "/api/practice/recording").length, 2);
+  const saved = JSON.parse(browser.stored.get("opi_session_fresh-full-session"));
+  assert.equal(saved.snapshot.turns.length, 5);
+  assert.deepEqual(saved.snapshot.turns.filter(turn => turn.role === "learner").map(turn => turn.text), fullAnswers);
 });
