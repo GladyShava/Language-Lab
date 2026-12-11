@@ -603,7 +603,7 @@ test("runs localized practice turns for Spanish and Japanese packs", async () =>
       name: "Yuki",
       answer: "私は大学で国際経営を勉強しています。",
       opening: /Yukiさん|教えてください/,
-      followUp: /大学で国際経営を勉強/,
+      followUp: /(?:勉強|学び|国際経営|そのこと).*?(?:興味|どのよう)/,
     },
   ];
 
@@ -630,6 +630,8 @@ test("runs localized practice turns for Spanish and Japanese packs", async () =>
     assert.equal(response.status, 200);
     const continued = await response.json();
     assert.match(continued.turns[1].text, item.followUp);
+    assert.notEqual(continued.turns[1].text, started.snapshot.turns[0].text);
+    assert.equal(continued.snapshot.turns.filter(turn => turn.role === "learner").length, 1);
   }
 });
 
@@ -897,7 +899,7 @@ test("ending saves an untranscribed response without asking the question again",
   assert.doesNotMatch(completed.turns[1].text, /couldn't hear|try again|tell me about yourself/i);
 });
 
-test("checks whether the learner answered before advancing", async () => {
+test("keeps brief or redirected answers conversational while preserving their assessment evidence", async () => {
   const worker = await loadWorker("response-relevance");
   const startResponse = await worker.fetch(new Request("http://localhost/api/practice", {
     method: "POST",
@@ -917,8 +919,9 @@ test("checks whether the learner answered before advancing", async () => {
     }),
   }), runtimeEnv, runtimeContext);
   const offTopic = await offTopicResponse.json();
-  assert.match(offTopic.turns[1].text, /talking about dogs/i);
-  assert.match(offTopic.turns[1].text, /question was about you|tell me about yourself/i);
+  assert.match(offTopic.turns[1].text, /pets|dogs|animals/i);
+  assert.doesNotMatch(offTopic.turns[1].text, /question was about you|tell me about yourself/i);
+  assert.equal(offTopic.rubricProfile.responseHistory.at(-1).signals.directness, "did_not_answer");
   assert.doesNotMatch(offTopic.turns[1].text, /great|wonderful|excellent|hometown|memorable trip/i);
 
   const partialResponse = await worker.fetch(new Request("http://localhost/api/practice", {
@@ -932,7 +935,9 @@ test("checks whether the learner answered before advancing", async () => {
     }),
   }), runtimeEnv, runtimeContext);
   const partial = await partialResponse.json();
-  assert.match(partial.turns[1].text, /more detail|tell me about yourself/i);
+  assert.match(partial.turns[1].text, /work|studies|study|student|class/i);
+  assert.doesNotMatch(partial.turns[1].text, /more detail|tell me about yourself/i);
+  assert.notEqual(partial.rubricProfile.responseHistory.at(-1).signals.directness, "answered");
   assert.doesNotMatch(partial.turns[1].text, /hometown|memorable trip/i);
 
   const answeredResponse = await worker.fetch(new Request("http://localhost/api/practice", {
@@ -948,6 +953,8 @@ test("checks whether the learner answered before advancing", async () => {
   const answered = await answeredResponse.json();
   assert.match(answered.turns[1].text, /work or studies|meaningful/i);
   assert.doesNotMatch(answered.turns[1].text, /great|wonderful|excellent/i);
+  assert.equal(answered.rubricProfile.responseHistory.at(-1).signals.directness, "answered");
+  assert.equal(new Set([offTopic, partial, answered].map(result => result.turns[1].text)).size, 3);
 });
 
 test("grounds place follow-ups in geographic evidence from the learner", async () => {
