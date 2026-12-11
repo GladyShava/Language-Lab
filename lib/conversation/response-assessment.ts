@@ -1,4 +1,5 @@
 import type { ConversationTurn } from "./types";
+import { conversationRepairIntent } from "./conversation-repair";
 
 export type ResponseOutcome = "answered" | "partially_answered" | "did_not_answer";
 
@@ -72,6 +73,7 @@ export function assessResponse(prompt: string, response: string): ResponseAssess
   const topic = detectTopic(text);
 
   if (!text || spokenOnly(text)) return { outcome: "did_not_answer", promptKind, topic, noUsableSpeech: true };
+  if (conversationRepairIntent(text)) return { outcome: "did_not_answer", promptKind, topic: null, noUsableSpeech: false };
 
   const hasFirstPerson = matches(text, firstPerson);
   let relevant = false;
@@ -150,7 +152,7 @@ export function assessResponse(prompt: string, response: string): ResponseAssess
 }
 
 const retryPrompts: Record<PromptKind, string> = {
-  introduction: "Could you tell me about yourself—where you’re from, what you do, and something you enjoy?",
+  introduction: "Could you tell me about yourself, including something you enjoy doing?",
   work_studies: "What do you enjoy most about your work or studies, and why is it meaningful to you?",
   background: "How has the place you come from influenced the person you are today?",
   family: "How has your family influenced your values or choices?",
@@ -165,36 +167,14 @@ const retryPrompts: Record<PromptKind, string> = {
   role_play: "Your luggage is missing. Please explain the problem to me as the airline employee and ask for help.",
   weekend: "What are your plans for this weekend?",
   next_topic: "What topic would you like to discuss in your next conversation?",
-  unknown: "Could you answer the question I just asked?",
-};
-
-const promptFocus: Record<PromptKind, string> = {
-  introduction: "you",
-  work_studies: "your work or studies",
-  background: "your background",
-  family: "your family’s influence",
-  hobby: "a recent experience with your hobby",
-  free_time: "your free-time activities",
-  hometown: "your hometown or an important place",
-  event: "a memorable trip or event",
-  technology: "technology and education",
-  daily_routine: "your daily routine",
-  community: "a change you would make in your community",
-  study_abroad: "the advantages and disadvantages of studying abroad",
-  role_play: "the missing-luggage situation",
-  weekend: "your weekend plans",
-  next_topic: "a topic for your next conversation",
-  unknown: "the question",
+  unknown: "What do you enjoy doing in your free time?",
 };
 
 export function createRepairResponse(assessment: ResponseAssessment): string {
   const retry = retryPrompts[assessment.promptKind];
   if (assessment.noUsableSpeech) return `I’m sorry, I didn’t catch an answer. ${retry}`;
-  if (assessment.outcome === "partially_answered") {
-    return `You began to address the question, but I need a little more detail. ${retry}`;
-  }
-  const heard = assessment.topic ? `I heard you talking about ${assessment.topic}, but ` : "";
-  return `${heard}my question was about ${promptFocus[assessment.promptKind]}. ${retry}`.replace(/^m/, "M");
+  if (assessment.outcome === "partially_answered") return retry;
+  return assessment.topic ? `I heard you talking about ${assessment.topic}. ${retry}` : retry;
 }
 
 export function countAnsweredResponses(turns: readonly ConversationTurn[]): number {

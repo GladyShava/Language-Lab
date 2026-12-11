@@ -1,7 +1,7 @@
 /* Expressive editorial pages: bright color blocks, clear type, and existing content. */
 .about-page.info-page,
 .resources-page.info-page {
-  --editorial-cobalt: var(--brand-blue, #2459ed);
+  --editorial-cobalt: var(--brand-blue, #002e5f);
   --editorial-coral: var(--studio-coral, #ff8067);
   width: min(1240px, 100%);
   padding-top: clamp(2.5rem, 6vw, 5rem);
@@ -229,7 +229,7 @@
   padding: .7rem 1rem;
   min-height: 44px;
   border-radius: 999px;
-  background: var(--brand-blue, #2459ed);
+  background: var(--brand-blue, #002e5f);
   color: var(--white);
   font-size: .875rem;
   font-weight: 650;
@@ -237,11 +237,11 @@
   text-underline-offset: .25em;
 }
 .resources-page .info-grid .resource-examples:hover {
-  border-color: var(--brand-blue, #2459ed);
-  background: var(--brand-blue, #2459ed);
+  border-color: var(--brand-blue, #002e5f);
+  background: var(--brand-blue, #002e5f);
 }
 .resources-page .info-grid .resource-examples:focus-visible {
-  outline: 3px solid var(--brand-blue, #2459ed);
+  outline: 3px solid var(--brand-blue, #002e5f);
   outline-offset: 4px;
 }
 .resources-page .info-grid .resource-requirements {
@@ -250,7 +250,7 @@
   border-radius: 12px 48px 12px 48px;
   background: var(--gold);
 }
-.resources-page .resource-requirements .resource-number { background: var(--brand-blue, #2459ed); color: var(--white); }
+.resources-page .resource-requirements .resource-number { background: var(--brand-blue, #002e5f); color: var(--white); }
 .resources-page .resource-requirements h2 { color: var(--navy); }
 .resources-page .resource-requirements p { color: var(--navy); }
 .resources-page .resource-actions { margin-top: 1.75rem; gap: .75rem; }

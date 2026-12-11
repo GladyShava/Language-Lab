@@ -1,7 +1,8 @@
 :root {
   --navy: #002e5f;
   --navy-deep: #001f42;
-  --brand-blue: #2459ed;
+  --brand-blue: #002e5f;
+  --brand-blue-rgb: 0, 46, 95;
   --brand-gold: #ffc627;
   --gold: var(--brand-gold);
   --blue: var(--brand-blue);
@@ -363,7 +364,7 @@ textarea:focus, input:focus { outline: 2px solid var(--brand-blue); border-color
 .profile-form label { display: grid; gap: 0.35rem; color: var(--navy); font-size: var(--type-small); font-weight: 800; letter-spacing: 0.04em; }
 .profile-form input, .profile-form select { width: 100%; min-height: 46px; padding: 0.6rem 0.75rem; border: 1px solid #cbd6e2; border-radius: var(--radius); background: var(--white); color: var(--ink); font-size: var(--type-base); }
 .profile-form input::placeholder { color: #8793a3; font-weight: 500; }
-.profile-form input:focus, .profile-form select:focus { border-color: var(--twilight); box-shadow: 0 0 0 3px rgba(36,89,237,0.12); outline: none; }
+.profile-form input:focus, .profile-form select:focus { border-color: var(--twilight); box-shadow: 0 0 0 3px rgba(var(--brand-blue-rgb),0.12); outline: none; }
 .profile-form select { cursor: pointer; }
 .profile-form label small { color: var(--muted); font-size: var(--type-small); font-weight: 500; letter-spacing: 0; }
 .profile-field-wide { grid-column: 1 / -1; }
@@ -378,7 +379,7 @@ textarea:focus, input:focus { outline: 2px solid var(--brand-blue); border-color
 .account-alternative-button { min-height: 42px; border-color: var(--brand-blue); background: transparent; color: var(--navy); }
 .account-alternative-button:hover { background: var(--brand-blue); color: var(--white); }
 .profile-note { margin-top: 1.25rem; display: block; color: var(--muted); font-size: var(--type-small); }
-.session-setup-page { min-height: calc(100svh - 210px); padding: clamp(2.5rem, 6vw, 5.5rem) 1.25rem; display: grid; place-items: center; position: relative; overflow: hidden; background: radial-gradient(circle at 12% 18%, rgba(36,89,237,0.1), transparent 28%), radial-gradient(circle at 88% 84%, rgba(255,198,39,0.18), transparent 24%), linear-gradient(145deg, #eef4f8 0%, var(--white) 58%, var(--studio-paper) 100%); }
+.session-setup-page { min-height: calc(100svh - 210px); padding: clamp(2.5rem, 6vw, 5.5rem) 1.25rem; display: grid; place-items: center; position: relative; overflow: hidden; background: radial-gradient(circle at 12% 18%, rgba(var(--brand-blue-rgb),0.1), transparent 28%), radial-gradient(circle at 88% 84%, rgba(255,198,39,0.18), transparent 24%), linear-gradient(145deg, #eef4f8 0%, var(--white) 58%, var(--studio-paper) 100%); }
 .session-setup-page::before { content: ""; width: 300px; height: 300px; position: absolute; top: -160px; right: -90px; border: 54px solid rgba(0,51,102,0.04); border-radius: 50%; pointer-events: none; }
 .session-setup-card { width: min(860px, 100%); padding: clamp(1.7rem, 4vw, 3.4rem); position: relative; border: 1px solid rgba(0,51,102,0.14); border-top: 6px solid var(--gold); background: rgba(255,255,255,0.97); box-shadow: 0 28px 70px rgba(0,31,66,0.13); }
 .session-setup-header { max-width: 620px; }
@@ -398,7 +399,7 @@ textarea:focus, input:focus { outline: 2px solid var(--brand-blue); border-color
 .session-question-heading { display: flex; align-items: center; gap: 0.7rem; line-height: 1.35; }
 .session-question-heading b { min-width: 30px; color: var(--twilight); font-size: var(--type-small); letter-spacing: 0.08em; }
 .session-setup-form input:not([type="range"]), .session-setup-form select { width: 100%; min-height: 52px; padding: 0.75rem 0.9rem; border: 1px solid #bfcddb; border-radius: var(--radius); background: var(--white); color: var(--ink); font-size: var(--type-base); }
-.session-setup-form input:focus, .session-setup-form select:focus { border-color: var(--twilight); box-shadow: 0 0 0 3px rgba(36,89,237,0.12); outline: none; }
+.session-setup-form input:focus, .session-setup-form select:focus { border-color: var(--twilight); box-shadow: 0 0 0 3px rgba(var(--brand-blue-rgb),0.12); outline: none; }
 .session-duration-field { grid-column: 1 / -1; grid-template-columns: 1fr auto; }
 .session-duration-field output { padding: 0.35rem 0.65rem; border-radius: 999px; background: var(--brand-blue); color: var(--white); font-size: var(--type-small); font-weight: 800; }
 .session-duration-field input, .session-duration-field small { grid-column: 1 / -1; }

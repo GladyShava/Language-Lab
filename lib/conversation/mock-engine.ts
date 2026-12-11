@@ -1,5 +1,5 @@
 import type { ConversationContext, ConversationProvider } from "./types";
-import { adjustInterviewStage, createAdaptivePrompt, createConnectedAdaptivePrompt, createPersonalizedAdaptiveFollowUp } from "./adaptive-prompts";
+import { adjustInterviewStage, createAdaptivePrompt, createConnectedAdaptivePrompt, createGroundedExpansionPrompt, createPersonalizedAdaptiveFollowUp, simplifyConversationQuestion } from "./adaptive-prompts";
 import { evaluateAdaptiveConversation } from "./adaptive-rubric";
 import { assessResponse, countAnsweredResponses, createRepairResponse } from "./response-assessment";
 import { getLocalizedInterviewScript } from "./interview-scripts";
@@ -7,6 +7,7 @@ import { createLocalizedGroundedPrompt } from "./localized-grounding";
 import { createSpanishFollowUp } from "./spanish-prompts";
 import { selectInterviewStage, type InterviewStage } from "./time-plan";
 import { analyzeResponseLanguageUse, createTargetLanguageRedirect } from "./target-language";
+import { conversationRepairIntent, lastMeaningfulQuestion, localizedRepairLead } from "./conversation-repair";
 
 const countWords = (text: string) => text.split(/\s+/).filter(Boolean).length;
 const transcriptUnavailable = (text: string) => text.startsWith("[Spoken response recorded");
@@ -61,8 +62,16 @@ export class MockConversationProvider implements ConversationProvider {
   }
 
   async createFollowUp(context: ConversationContext): Promise<string> {
-    const learnerTurns = context.turns.filter((turn) => turn.role === "learner");
-    const latest = learnerTurns.at(-1)?.text.trim() ?? "";
+    const allLearnerTurns = context.turns.filter((turn) => turn.role === "learner");
+    const latest = allLearnerTurns.at(-1)?.text.trim() ?? "";
+    const repairIntent = conversationRepairIntent(latest, context.localeTag);
+    if (repairIntent) {
+      const question = lastMeaningfulQuestion(context.turns);
+      const clarified = repairIntent === "clarify" && /^en(?:-|$)/i.test(context.localeTag)
+        ? simplifyConversationQuestion(question, context.turns) : question;
+      return `${localizedRepairLead(context.localeTag)} ${clarified}`;
+    }
+    const learnerTurns = allLearnerTurns.filter(turn => !conversationRepairIntent(turn.text, context.localeTag));
     const localized = getLocalizedInterviewScript(context.languagePackId);
     if (localized) {
       if (!latest) return localized.noSpeech;
@@ -88,7 +97,13 @@ export class MockConversationProvider implements ConversationProvider {
       return `I couldn't hear the words in your response. Please try again: ${currentPrompt}`;
     }
     const assessment = assessResponse(currentPrompt, latest);
-    if (assessment.outcome !== "answered") return createRepairResponse(assessment);
+    if (assessment.outcome !== "answered") {
+      if (!assessment.noUsableSpeech && assessment.promptKind !== "introduction") {
+        const expansion = createGroundedExpansionPrompt(evaluateAdaptiveConversation(context.turns, context.localeTag), latest, context.turns);
+        if (expansion) return expansion;
+      }
+      return createRepairResponse(assessment);
+    }
 
     const turnNumber = countAnsweredResponses(context.turns);
     const profile = evaluateAdaptiveConversation(context.turns, context.localeTag);
@@ -100,16 +115,12 @@ export class MockConversationProvider implements ConversationProvider {
     }
 
     let nextPrompt: string;
-    if (turnNumber === 1) {
-      nextPrompt = createPersonalizedAdaptiveFollowUp(profile, latest) ?? createConnectedAdaptivePrompt("warmup", profile, latest, context.turns);
+    if (turnNumber === 1 && /tell me about yourself|learn about you|details about you/i.test(currentPrompt)) {
+      nextPrompt = createPersonalizedAdaptiveFollowUp(profile, latest, context.turns) ?? createConnectedAdaptivePrompt("warmup", profile, latest, context.turns);
     } else {
-      nextPrompt = createConnectedAdaptivePrompt(plannedStage, profile, latest, context.turns);
+      nextPrompt = createConnectedAdaptivePrompt(plannedStage === "warmup" ? "description" : plannedStage, profile, latest, context.turns);
     }
-    const detail = latest.split(/[.!?]/)[0].trim().slice(0, 100);
-    return chooseUnaskedPrompt(
-      [nextPrompt, `What happened in a specific experience connected to “${detail}”?`, `What would you like to explore next about “${detail}”?`, `What matters most to you about “${detail}”, and why?`, `What is one detail about “${detail}” that you would like me to understand?`, `If circumstances changed, how would you approach “${detail}”?`, `How would you explain “${detail}” to someone unfamiliar with it?`, `What possibilities would you like to consider for “${detail}”?`, `What else would you like to add about “${detail}”?`],
-      coachTurns,
-    );
+    return nextPrompt;
   }
 
   async createClosingTurn(context: ConversationContext): Promise<string> {

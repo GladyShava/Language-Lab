@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useEffect, useRef, useState } from "react";
+import { FormEvent, useCallback, useContext, useEffect, useRef, useState } from "react";
 import type { ConversationTurn } from "@/lib/conversation/types";
 import { defaultLanguagePackId, listLanguagePackDefinitions } from "@/lib/language-packs/registry";
 import type { PracticeStorageMode } from "@/lib/practice/store";
@@ -13,6 +13,7 @@ import { resolveResponseTranscript, usableResponseText } from "@/lib/speech/resp
 import { createMicrophoneRecording, microphoneErrorMessage } from "@/lib/speech/recording";
 import { normalizePracticePace, practicePaces, preparationSecondsFor, schedulePreparationStep, type PracticePace } from "@/lib/practice/pace";
 import { getQuestionPreviewPrompt, questionPreviewInvitation } from "@/lib/practice/question-preview";
+import { PracticeBackContext } from "../components/PracticeBackContext";
 
 const languagePacks = listLanguagePackDefinitions();
 
@@ -55,6 +56,7 @@ declare global {
 }
 
 export default function PracticePage() {
+  const setPracticeBackAction = useContext(PracticeBackContext);
   const [selectedPackId, setSelectedPackId] = useState<string>(defaultLanguagePackId);
   const [firstName, setFirstName] = useState("");
   const [readinessStep, setReadinessStep] = useState(0);
@@ -121,6 +123,20 @@ export default function PracticePage() {
   const transcriptionFinished = useRef<Promise<void>>(Promise.resolve());
   const responseAttemptId = useRef<string | undefined>(undefined);
   const previewQuestionIndex = useRef(0);
+  const practiceStarting = useRef(false);
+
+  const editPracticeSettings = useCallback(() => {
+    if (busy || practiceStarting.current || snapshotRef.current) return;
+    setSessionIdentity(null);
+    setReadinessStep(0);
+    setError("");
+  }, [busy]);
+
+  useEffect(() => {
+    if (!sessionIdentity || snapshot) return;
+    setPracticeBackAction?.(() => editPracticeSettings);
+    return () => setPracticeBackAction?.(null);
+  }, [sessionIdentity, snapshot, editPracticeSettings, setPracticeBackAction]);
 
   function rememberSnapshot(next: PracticeSnapshot, mode = storageMode, pendingResponse?: string) {
     snapshotRef.current = next;
@@ -720,6 +736,7 @@ export default function PracticePage() {
   }
 
   async function startPractice(mode: "full" | "preview" = "full") {
+    if (busy || practiceStarting.current) return;
     if (!sessionIdentity) { setError("Set up this practice session before starting the interview."); return; }
     const preview = mode === "preview";
     stopMayaPlayback();
@@ -749,6 +766,7 @@ export default function PracticePage() {
       completionAudioContext.current = null;
     }
     if (!preview) window.localStorage.setItem("opi_active_language_pack", selectedPackId);
+    practiceStarting.current = true;
     setBusy(true); setError("");
     try {
       let data: { snapshot: PracticeSnapshot; storageMode: PracticeStorageMode };
@@ -795,7 +813,7 @@ export default function PracticePage() {
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Could not start practice.");
     }
-    finally { setBusy(false); }
+    finally { practiceStarting.current = false; setBusy(false); }
   }
 
   function completeSessionSetup(selectedMinutes = practiceMinutes) {
@@ -1054,6 +1072,7 @@ export default function PracticePage() {
               </div>
             </article>
             <div className="readiness-navigation">
+              {readinessStep === 0 && <button className="button button-quiet" type="button" onClick={editPracticeSettings} disabled={busy}>Back to settings</button>}
               {readinessStep > 0 && readinessStep < readinessCards.length - 1 && <button className="button button-quiet" type="button" onClick={() => setReadinessStep((current) => Math.max(0, current - 1))}>Previous</button>}
               {readinessStep < readinessCards.length - 1 ? (
                 <button className="button button-gold readiness-next" type="button" onClick={() => setReadinessStep((current) => Math.min(readinessCards.length - 1, current + 1))}>Next</button>

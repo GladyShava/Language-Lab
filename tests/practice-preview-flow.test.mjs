@@ -37,6 +37,13 @@ function practiceBrowser() {
   const navigation = [];
   const played = [];
   const captures = [];
+  const backRegistrations = [];
+  const practiceBackContext = {};
+  let practiceBackAction = null;
+  const registerPracticeBack = (update) => {
+    practiceBackAction = typeof update === "function" ? update(practiceBackAction) : update;
+    backRegistrations.push(practiceBackAction);
+  };
   const objectUrls = new Map();
   const revoked = [];
   let databaseOpens = 0;
@@ -82,6 +89,18 @@ function practiceBrowser() {
     useRef(initial) {
       const index = hook++;
       slots[index] ??= { value: { current: initial } };
+      return slots[index].value;
+    },
+    useContext(context) {
+      assert.equal(context, practiceBackContext, "the page reads its practice-back registration context");
+      return registerPracticeBack;
+    },
+    useCallback(callback, dependencies) {
+      const index = hook++;
+      const previousCallback = slots[index];
+      if (!previousCallback || dependencies.some((value, i) => !Object.is(value, previousCallback.dependencies[i]))) {
+        slots[index] = { value: callback, dependencies };
+      }
       return slots[index].value;
     },
     useEffect(callback, dependencies) {
@@ -184,6 +203,7 @@ function practiceBrowser() {
     if (specifier === "react") return react;
     if (specifier === "react/jsx-runtime") return { jsx, jsxs: jsx, Fragment: "fragment" };
     if (specifier === "next/link") return { __esModule: true, default: (props) => jsx("a", props) };
+    if (specifier.endsWith("/PracticeBackContext")) return { PracticeBackContext: practiceBackContext };
     if (specifier === "@/lib/language-packs/registry") return {
       defaultLanguagePackId: packs[0].pack.id,
       listLanguagePackDefinitions: () => packs,
@@ -288,16 +308,25 @@ function practiceBrowser() {
     }
     assert.fail(`${description}; page: ${text(tree).slice(-1100)}`);
   }
-  async function setup({ minutes = 13, pace = "medium" } = {}) {
+  async function changeSettings({ firstName, languagePackId, minutes, pace }) {
+    if (firstName !== undefined) byId("practice-first-name").props.onChange({ target: { value: firstName } });
+    if (languagePackId !== undefined) byId("practice-language").props.onChange({ target: { value: languagePackId } });
+    if (minutes !== undefined) byId("session-practice-duration").props.onChange({ target: { value: String(minutes) } });
+    if (pace !== undefined) byId(`practice-pace-${pace}`).props.onChange();
     await settle();
-    byId("practice-first-name").props.onChange({ target: { value: "Alex" } });
-    byId("practice-language").props.onChange({ target: { value: packs[1].pack.id } });
-    byId("session-practice-duration").props.onChange({ target: { value: String(minutes) } });
-    byId(`practice-pace-${pace}`).props.onChange();
-    await settle();
+  }
+  async function continueSetup() {
     const form = nodes().find((node) => node.type === "form");
+    assert.ok(form, "practice setup form exists");
+    assert.ok(!button("Continue").props.disabled, "the settings are ready to continue");
     await form.props.onSubmit({ preventDefault() {} });
     await settle();
+  }
+  async function setup({ minutes = 13, pace = "medium", startTrial = true } = {}) {
+    await settle();
+    await changeSettings({ firstName: "Alex", languagePackId: packs[1].pack.id, minutes, pace });
+    await continueSetup();
+    if (!startTrial) return;
     for (let step = 0; step < 3; step += 1) await click("Next");
     await click("Try one question first");
   }
@@ -309,8 +338,14 @@ function practiceBrowser() {
     await settle();
   }
   return {
-    setup, sendTrial, click, settle, advance, button, nodes, text,
-    requests, writes, navigation, played, stored, originalStorage, captures, revoked,
+    setup, changeSettings, continueSetup, sendTrial, click, settle, advance, button, byId, nodes, text,
+    requests, writes, navigation, played, stored, originalStorage, captures, revoked, backRegistrations,
+    get practiceBackAction() { return practiceBackAction; },
+    async headerBack() {
+      assert.equal(typeof practiceBackAction, "function", "the global Back button has a practice action registered");
+      await practiceBackAction();
+      await settle();
+    },
     get tree() { return tree; },
     get databaseOpens() { return databaseOpens; },
     get recognitionStarts() { return recognitionStarts; },
@@ -381,4 +416,77 @@ test("trying another question replaces the temporary attempt and keeps both atte
   assert.equal(browser.played.filter((speech) => speech === invitation).length, 2);
   assert.equal(browser.captures.length, 2);
   assert.ok(browser.revoked.length > 0, "temporary recording/voice URLs are released between attempts");
+});
+
+function assertSettings(browser, { minutes, pace, languagePackId = packs[1].pack.id }) {
+  assert.equal(browser.byId("practice-first-name").props.value, "Alex");
+  assert.equal(browser.byId("practice-language").props.value, languagePackId);
+  assert.equal(browser.byId("session-practice-duration").props.value, minutes);
+  for (const option of ["slow", "medium", "fast"]) {
+    assert.equal(browser.byId(`practice-pace-${option}`).props.checked, option === pace);
+  }
+}
+
+test("the first instruction returns to editable settings and a full conversation uses the revised choices", async (t) => {
+  const browser = practiceBrowser();
+  t.after(() => browser.dispose());
+  await browser.setup({ minutes: 13, pace: "medium", startTrial: false });
+  assert.equal(typeof browser.practiceBackAction, "function");
+  assert.ok(browser.button("Next"));
+  await browser.click("Back to settings");
+  assertSettings(browser, { minutes: 13, pace: "medium" });
+  assert.equal(browser.practiceBackAction, null, "setup releases its instruction-only Back override");
+  assert.deepEqual(browser.requests, []);
+  assert.deepEqual(browser.writes, []);
+  assert.deepEqual(browser.navigation, []);
+
+  await browser.changeSettings({ minutes: 4, pace: "slow", languagePackId: packs[0].pack.id });
+  await browser.continueSetup();
+  assert.match(browser.text(browser.tree), /1 of 4/);
+  for (let step = 0; step < 3; step += 1) await browser.click("Next");
+  await browser.click("Start Conversation");
+
+  const starts = browser.requests.filter((request) => request.url === "/api/practice");
+  assert.equal(starts.length, 1);
+  assert.equal(starts[0].body.action, "start");
+  assert.equal(starts[0].body.participantName, "Alex");
+  assert.equal(starts[0].body.languagePackId, packs[0].pack.id);
+  assert.equal(starts[0].body.practiceMinutes, 4);
+  const saved = JSON.parse(browser.stored.get("opi_session_fresh-full-session"));
+  assert.equal(saved.practicePace, "slow");
+  assert.equal(saved.practiceMinutes, 4);
+  assert.equal(saved.remainingSeconds, 4 * 60);
+  assert.equal(browser.practiceBackAction, null, "the full conversation has no settings Back override");
+});
+
+test("the registered header Back action returns from a later instruction without losing setup values", async (t) => {
+  const browser = practiceBrowser();
+  t.after(() => browser.dispose());
+  await browser.setup({ minutes: 17, pace: "fast", startTrial: false });
+  await browser.click("Next");
+  await browser.click("Next");
+  assert.match(browser.text(browser.tree), /3 of 4/);
+  assert.equal(typeof browser.practiceBackAction, "function");
+  await browser.headerBack();
+
+  assertSettings(browser, { minutes: 17, pace: "fast" });
+  assert.equal(browser.practiceBackAction, null);
+  assert.deepEqual(browser.navigation, [], "header Back edits in place instead of leaving practice");
+  assert.deepEqual(browser.requests, []);
+  assert.deepEqual(browser.writes, []);
+  await browser.changeSettings({ minutes: 9, pace: "medium", languagePackId: packs[0].pack.id });
+  await browser.continueSetup();
+  assert.match(browser.text(browser.tree), /1 of 4/, "editing settings resets the instruction sequence");
+  for (let step = 0; step < 3; step += 1) await browser.click("Next");
+  await browser.click("Start Conversation");
+
+  const starts = browser.requests.filter((request) => request.url === "/api/practice");
+  assert.equal(starts.length, 1);
+  assert.equal(starts[0].body.languagePackId, packs[0].pack.id);
+  assert.equal(starts[0].body.practiceMinutes, 9);
+  const saved = JSON.parse(browser.stored.get("opi_session_fresh-full-session"));
+  assert.equal(saved.practicePace, "medium");
+  assert.equal(saved.practiceMinutes, 9);
+  assert.equal(saved.remainingSeconds, 9 * 60);
+  assert.equal(browser.practiceBackAction, null);
 });

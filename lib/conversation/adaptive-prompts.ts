@@ -1,3 +1,5 @@
+import { findEnglishTopic, type EnglishTopic } from "./english-topics";
+import { conversationRepairIntent, lastMeaningfulQuestion } from "./conversation-repair";
 import type { AdaptiveRubricProfile, AdaptiveStage } from "./adaptive-rubric";
 import type { InterviewStage } from "./time-plan";
 
@@ -64,105 +66,36 @@ export function createAdaptivePrompt(stage: InterviewStage, profile: AdaptiveRub
   return promptTemplates[profile.currentStage][stage];
 }
 
-interface ConversationAnchor {
-  topic: string;
-  reference: string;
-  rolePlay: string;
-}
+const normalizeQuestion = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
-function extractActivity(response: string): string | null {
-  const match = response.match(/\b(?:enjoy|like|love|passionate about)\s+([^,.!?]{2,52})/i);
-  return match?.[1]?.trim().replace(/\s+(?:because|since)\s+.*$/i, "") ?? null;
-}
-
-function mentionsPlace(response: string): boolean {
-  const explicitPlace = /\b(hometown|city|town|village|neighbou?rhood|community|country)\b/i;
-  const locationAction = /\b(?:grew up|live|lived|living|moved)\s+(?:in|near|to|from)\b/i;
-  const personalOrigin = /\b(?:i am|i'm|we are|we're)\s+from\s+(?!school|college|university|work|a program|the program)\b/i;
-  return explicitPlace.test(response) || locationAction.test(response) || personalOrigin.test(response);
-}
-
-function findConversationAnchor(response: string): ConversationAnchor | null {
-  const activity = extractActivity(response);
-  if (/\b(technology|digital|online|computer|internet|\bai\b)\b/i.test(response)) {
-    return {
-      topic: "technology",
-      reference: "You raised the role of technology.",
-      rolePlay: "Imagine your school or workplace wants to introduce a new AI tool, but some people object. Present your recommendation and respond to my concern.",
-    };
-  }
-  if (/\b(team|teamwork|collaborat|classmate|colleague|different perspectives|international)\b/i.test(response)) {
-    return {
-      topic: "working with different people",
-      reference: "You described working with people who bring different perspectives.",
-      rolePlay: "Imagine a teammate strongly disagrees with your plan. Explain your position and work toward a compromise with me.",
-    };
-  }
-  if (/\b(work|job|career|company|profession)\b/i.test(response)) {
-    return {
-      topic: "your work",
-      reference: "You connected your answer to your work.",
-      rolePlay: "Imagine a colleague asks you to change an important deadline. Explain your priorities and negotiate a workable plan with me.",
-    };
-  }
-  if (/\b(study|studies|student|class|school|university|course|education)\b/i.test(response)) {
-    return {
-      topic: "your studies",
-      reference: "You connected your answer to your studies.",
-      rolePlay: "Imagine a classmate disagrees with how your group project should be organized. Explain your approach and negotiate the next step with me.",
-    };
-  }
-  if (mentionsPlace(response)) {
-    return {
-      topic: "the place you described",
-      reference: "You brought the place you come from into the conversation.",
-      rolePlay: "Imagine you are speaking with a local leader about one change your community needs. Explain the problem and persuade me to support your idea.",
-    };
-  }
-  if (/\b(travel|trip|journey|visited|vacation|flight|airport)\b/i.test(response)) {
-    return {
-      topic: "that travel experience",
-      reference: "You mentioned a travel experience.",
-      rolePlay: "Imagine an important part of that trip has gone wrong. Explain the situation to me and negotiate a practical solution.",
-    };
-  }
-  if (/\b(family|parent|mother|father|sister|brother|relative)\b/i.test(response)) {
-    return {
-      topic: "your family experience",
-      reference: "You connected your answer to your family.",
-      rolePlay: "Imagine a family responsibility conflicts with an important commitment. Explain the situation and negotiate a solution with me.",
-    };
-  }
-  if (activity) {
-    return {
-      topic: activity,
-      reference: `You mentioned ${activity}.`,
-      rolePlay: `Imagine a friend wants you to stop ${activity} because of a scheduling conflict. Explain why it matters and negotiate a solution with me.`,
-    };
-  }
-  if (/\b(challenge|problem|difficult|conflict|disagree|decision|choice)\b/i.test(response)) {
-    return {
-      topic: "that challenge",
-      reference: "You described a challenge or decision.",
-      rolePlay: "Imagine the same problem affects another person who disagrees with your solution. Explain your reasoning and negotiate with me.",
-    };
-  }
-  return null;
+function resolvedTopic(response: string, transcript: readonly { role: string; text: string }[]): EnglishTopic | null {
+  const topic = findEnglishTopic(response);
+  const previous = transcript.filter(turn => turn.role === "learner" && !conversationRepairIntent(turn.text)).slice(0, -1).reverse()
+    .map(turn => findEnglishTopic(turn.text)).find((item): item is EnglishTopic => item !== null);
+  const currentQuestionTopic = findEnglishTopic(lastMeaningfulQuestion(transcript));
+  // A generic word in our own role-play (for example "student") must not replace
+  // the learner's established subject. The coach question supplies missing context.
+  const priorTopic = previous ?? currentQuestionTopic;
+  const dependent = /^(?:it|that|this|they|yes|no|because|since|when)\b/i.test(response.trim());
+  const familyDetail = /^my (?:grandmother|grandfather|mother|father|teacher)\b.*\b(?:taught|showed|helped)\b/i.test(response.trim());
+  if (priorTopic && (dependent && !topic || familyDetail && (!topic || topic.id === "family"))) return priorTopic;
+  return topic ?? priorTopic ?? null;
 }
 
 function answerStudentQuestion(response: string): string {
-  if (!response.includes("?")) return "";
-  if (/\b(team|teamwork|collaborat|different perspectives)\b/i.test(response)) {
-    return "To answer your question, clear roles and honest communication usually make collaboration stronger. ";
-  }
-  if (/\b(technology|digital|online|\bai\b)\b/i.test(response)) {
-    return "To answer your question, technology is most useful when access and human support grow together. ";
-  }
-  if (/\b(city|community|neighbou?rhood|protect|growing)\b/i.test(response)) {
-    return "To answer your question, I would protect belonging and access while a community grows. ";
-  }
-  return "To answer your question, I would first consider the people affected and the trade-offs involved. ";
+  if (!/\b(?:what do you think|how would you|do you think|what would you)\b[^?]*\?/i.test(response)) return "";
+  if (/\b(team|teamwork|collaboration|different perspectives)\b/i.test(response)) return "To answer your question, clear roles and honest communication usually make collaboration stronger. ";
+  if (/\b(technology|digital|online learning|ai)\b/i.test(response)) return "To answer your question, technology is most useful when access and human support grow together. ";
+  if (/\b(city|community|neighbou?rhood|protect|growing)\b/i.test(response)) return "To answer your question, I would protect belonging and access while a community grows. ";
+  return "";
 }
+
+const comfortableQuestions = [
+  "What do you enjoy doing in your free time?",
+  "What is a typical day like for you?",
+  "What is something you would like to learn?",
+  "What are you looking forward to this week?",
+] as const;
 
 export function createConnectedAdaptivePrompt(
   stage: InterviewStage,
@@ -171,41 +104,75 @@ export function createConnectedAdaptivePrompt(
   transcript: readonly { role: string; text: string }[] = [],
 ): string {
   if (stage === "wrap") return createAdaptivePrompt(stage, profile);
-  const earlier = transcript.filter(turn => turn.role === "learner").slice(0, -1).reverse().find(turn => findConversationAnchor(turn.text));
-  const anchor = findConversationAnchor(latestResponse)
-    ?? (/^(?:it|that|this|they|yes|no)\b/i.test(latestResponse) && earlier ? findConversationAnchor(earlier.text) : null);
-  const answerLead = answerStudentQuestion(latestResponse);
-  if (!anchor) {
-    const detail = latestResponse.split(/[.!?]/)[0].trim().slice(0, 100);
-    const task = stage === "story" ? "What happened in a specific experience connected to" : stage === "opinion" ? "What matters most to you about" : "What would you like me to understand about";
-    return `${answerLead}${task} “${detail}”?`;
-  }
-  const behavior = adaptiveStageBehaviors[profile.currentStage];
-  let prompt: string;
+  const asked = transcript.filter(turn => turn.role === "coach").map(turn => normalizeQuestion(turn.text));
+  const pick = (questions: readonly string[]) => questions.find(question => !asked.some(previous => previous.endsWith(normalizeQuestion(question))));
+  const topic = resolvedTopic(latestResponse, transcript);
+  if (!topic) return pick(comfortableQuestions) ?? comfortableQuestions[0];
 
-  if (stage === "role_play") {
-    prompt = anchor.rolePlay;
-  } else if (stage === "story") {
-    prompt = behavior.followUpPressure <= 2
-      ? `Tell me about one memorable event involving ${anchor.topic}. What happened?`
-      : `Tell me about a specific event involving ${anchor.topic}. What happened, how did you respond, and what did you learn?`;
-  } else if (stage === "opinion") {
-    prompt = behavior.followUpPressure <= 2
-      ? `Why is ${anchor.topic} important to you?`
-      : behavior.followUpPressure === 3
-        ? `What broader lesson can people learn from ${anchor.topic}? Give me a reason and an example.`
-        : `What tension or trade-off do you see in ${anchor.topic}, and how would you justify your position to someone who disagrees?`;
-  } else if (stage === "description") {
-    prompt = behavior.followUpPressure <= 2
-      ? `Describe one person, place, or situation connected to ${anchor.topic}.`
-      : `Describe a specific situation connected to ${anchor.topic}, then explain why that detail matters.`;
-  } else {
-    prompt = behavior.followUpPressure <= 2
-      ? `What would you like me to understand about ${anchor.topic}?`
-      : `What part of ${anchor.topic} has influenced you most, and why?`;
-  }
+  const pressure = adaptiveStageBehaviors[profile.currentStage].followUpPressure;
+  const alreadyDescribedExperience = /\b(?:last (?:week|month|year|time)|yesterday|ago|i (?:asked|changed|moved|ordered|realized|switched|visited|took|helped)|we (?:moved|agreed|used|planned))\b/i.test(latestResponse)
+    && latestResponse.split(/\s+/).length >= 16;
+  let move: keyof EnglishTopic["questions"] = stage === "warmup" ? "warmup"
+    : stage === "opinion" ? "opinion" : stage === "role_play" ? "complication" : "experience";
+  if (["description", "story"].includes(stage) && alreadyDescribedExperience && pressure >= 3) move = "complication";
+  if (move === "complication" && pressure <= 2) move = "experience";
 
-  return `${answerLead}${prompt}`.replace(/\s+/g, " ").trim();
+  const connected: string[] = [];
+  if (topic.id === "photography" && /\b(?:light|dark|window)\b/i.test(latestResponse)) connected.push("How do you decide which light works best when taking photographs?");
+  if (topic.id === "photography" && /\b(?:family|sister|brother|birthday)\b/i.test(latestResponse)) connected.push("What do you try to capture when photographing a family celebration?");
+  if (topic.id === "cooking" && /\bgrandmother\b/i.test(latestResponse)) connected.push("What advice from your grandmother do you still use when you cook?");
+  const candidates = [...connected, ...topic.questions[move], ...topic.questions.experience, ...topic.questions.complication, ...topic.questions.opinion, ...topic.questions.warmup];
+  const bridges = [
+    `What would you most like to explore next about ${topic.subject}?`,
+    `Is there another side of ${topic.subject} that you would like to discuss?`,
+    `What question about ${topic.subject} would you like us to explore together?`,
+    ...comfortableQuestions,
+  ];
+  const nextTopic = "What would you like to talk about next?";
+  const question = pick([...candidates, ...bridges])
+    ?? (asked.at(-1) === normalizeQuestion(nextTopic) ? "Which interest would you like to explore in our next question?" : nextTopic);
+  return `${answerStudentQuestion(latestResponse)}${question}`;
+}
+
+export function simplifyConversationQuestion(prompt: string, transcript: readonly { role: string; text: string }[] = []): string {
+  if (/tell me about yourself|learn about you|details about you/i.test(prompt)) return comfortableQuestions[0];
+  if (/free time|for fun|activity you enjoy/i.test(prompt)) {
+    const simpler = ["What do you like doing for fun?", "Tell me about one activity you enjoy."];
+    return simpler.find(question => normalizeQuestion(question) !== normalizeQuestion(prompt)) ?? simpler[0];
+  }
+  if (/free time/i.test(prompt)) return comfortableQuestions[0];
+  const topic = findEnglishTopic(prompt)
+    ?? transcript.filter(turn => turn.role === "learner" && !conversationRepairIntent(turn.text)).reverse()
+      .map(turn => findEnglishTopic(turn.text)).find((item): item is EnglishTopic => item !== null);
+  return topic?.clarification ?? comfortableQuestions[0];
+}
+
+/** Invite a little more on the same subject without counting a short reply as developed. */
+export function createGroundedExpansionPrompt(
+  profile: AdaptiveRubricProfile,
+  latestResponse: string,
+  transcript: readonly { role: string; text: string }[],
+): string | null {
+  const topic = resolvedTopic(latestResponse, transcript);
+  const latestTopic = findEnglishTopic(latestResponse);
+  const currentQuestion = lastMeaningfulQuestion(transcript);
+  const currentTopic = findEnglishTopic(currentQuestion);
+  if (latestTopic && latestResponse.split(/\s+/).length >= 10 && latestTopic.id !== currentTopic?.id) {
+    return createConnectedAdaptivePrompt("description", profile, latestResponse, transcript);
+  }
+  const asked = transcript.filter(turn => turn.role === "coach").map(turn => normalizeQuestion(turn.text));
+  const pick = (questions: readonly string[]) => questions.find(question => !asked.some(previous => previous.endsWith(normalizeQuestion(question))));
+  if (!latestTopic && /\b(?:experience|memorable event|what happened|recent time)\b/i.test(currentQuestion)) {
+    return pick(["What do you remember most clearly about that experience?", "What happened next during that experience?", "How did you feel at the time?"])
+      ?? "What else do you remember about the experience?";
+  }
+  if (!topic) return null;
+  const connected = topic.id === "photography" && /\bbirds?\b/i.test(latestResponse)
+    ? ["What do you look for when photographing birds?"] : [];
+  return pick([...connected, topic.clarification, ...topic.questions.warmup,
+    `What is one detail you would like to share about ${topic.subject}?`,
+    `What do you find most interesting about ${topic.subject}?`,
+  ]) ?? `What else would you like to share about ${topic.subject}?`;
 }
 
 export function adjustInterviewStage(stage: InterviewStage, coachingStage: AdaptiveStage): InterviewStage {
@@ -215,28 +182,6 @@ export function adjustInterviewStage(stage: InterviewStage, coachingStage: Adapt
   return stage;
 }
 
-export function createPersonalizedAdaptiveFollowUp(profile: AdaptiveRubricProfile, latestResponse: string): string | null {
-  const normalized = latestResponse.toLocaleLowerCase();
-  const behavior = adaptiveStageBehaviors[profile.currentStage];
-  const bridge = "";
-  const answerLead = answerStudentQuestion(latestResponse);
-  if (/\b(work|job|career|company|student|study|school|university)\b/i.test(normalized)) {
-    if (behavior.followUpPressure <= 2) return `${answerLead}What do you enjoy most about your work or studies, and why?`;
-    if (behavior.followUpPressure === 3) return `${answerLead}${bridge}Tell me about a specific experience that made your work or studies meaningful.`;
-    return `${answerLead}${bridge}How do your current work or studies compare with what you expected, and which trade-off has been most important?`;
-  }
-  if (mentionsPlace(latestResponse)) {
-    if (behavior.followUpPressure <= 2) return `${answerLead}What is daily life like in the place you described?`;
-    if (behavior.followUpPressure === 3) return `${answerLead}What makes that place important to you? Tell me about a specific experience there.`;
-    return `${answerLead}What would you preserve about that place, and what would you change?`;
-  }
-  if (/\b(family|mother|father|parent|sister|brother)\b/i.test(normalized)) {
-    if (behavior.followUpPressure <= 2) return `${answerLead}Can you share one way your family has influenced your values?`;
-    return `${answerLead}${bridge}Describe a time when a family value influenced a difficult choice you made.`;
-  }
-  if (/\b(enjoy|hobby|free time|love|passion|favorite)\b/i.test(normalized)) {
-    if (behavior.followUpPressure <= 2) return `${answerLead}Can you describe a recent time when you enjoyed that activity?`;
-    return `${answerLead}${bridge}Why does that activity remain valuable when your time is limited?`;
-  }
-  return null;
+export function createPersonalizedAdaptiveFollowUp(profile: AdaptiveRubricProfile, latestResponse: string, transcript: readonly { role: string; text: string }[] = []): string | null {
+  return findEnglishTopic(latestResponse) ? createConnectedAdaptivePrompt("warmup", profile, latestResponse, transcript) : null;
 }

@@ -873,8 +873,8 @@ test("moves through connected OPI-style stages using the learner's latest topic"
 
   assert.match(followUps[1], /work|studies|classmates/i);
   assert.match(followUps[2], /place|hometown|event/i);
-  assert.match(followUps[3], /travel|trip|trade-off|broader lesson/i);
-  assert.match(followUps[4], /technology|AI tool|school|workplace/i);
+  assert.match(followUps[3], /travel|trip|flight|luggage|trade-off|broader lesson/i);
+  assert.match(followUps[4], /technology|(?:AI|learning) tool|school|workplace/i);
   assert.match(followUps[5], /libraries|community|technology|education/i);
   assert.ok(followUps.slice(1, 5).every((prompt) => !/^You (connected|described|mentioned|brought|raised)/i.test(prompt)));
   assert.equal(new Set(followUps).size, followUps.length);
@@ -1001,7 +1001,7 @@ test("regresses only one coaching stage when performance drops", async () => {
   const result = await sendAdaptiveResponse(worker, session, "It was good.", 480);
   assert.equal(result.rubricProfile.currentStage, "Confident");
   assert.equal(result.rubricProfile.stageHistory.at(-1), "Confident");
-  assert.match(result.turns[1].text, /memorable|event|question/i);
+  assert.match(result.turns[1].text, /memorable|event|experience|question/i);
 });
 
 test("returns weighted 1-to-5 rubric scoring output", async () => {

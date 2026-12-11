@@ -1,6 +1,7 @@
 import { assessResponse, type ResponseOutcome } from "./response-assessment";
 import type { ConversationTurn } from "./types";
 import { analyzeConversationLanguageUse, type TargetLanguageUseObservation } from "./target-language";
+import { conversationRepairIntent } from "./conversation-repair";
 
 export const adaptiveStages = ["Emerging", "Developing", "Expanding", "Confident", "Advanced"] as const;
 export type AdaptiveStage = typeof adaptiveStages[number];
@@ -181,7 +182,7 @@ function strongerPhraseFor(profile: Pick<AdaptiveRubricProfile, "dimensions" | "
 }
 
 export function evaluateAdaptiveConversation(turns: readonly ConversationTurn[], localeTag = "en-US"): AdaptiveRubricProfile {
-  const learnerTurns = turns.filter((turn) => turn.role === "learner");
+  const learnerTurns = turns.filter((turn) => turn.role === "learner" && !conversationRepairIntent(turn.text, localeTag));
   const languageUse = analyzeConversationLanguageUse(turns, localeTag);
   if (!learnerTurns.length) {
     const dimensions = emptyDimensions();
@@ -207,6 +208,8 @@ export function evaluateAdaptiveConversation(turns: readonly ConversationTurn[],
   let activePrompt = "";
   for (const turn of turns) {
     if (turn.role === "coach") { activePrompt = turn.text; continue; }
+    // Clarification is a communication strategy, not evidence of a weaker or stronger answer.
+    if (conversationRepairIntent(turn.text, localeTag)) continue;
     const scored = scoreResponse(activePrompt, turn.text, localeTag, turn.id);
     const targetIndex = adaptiveStages.indexOf(scored.targetStage);
     if (targetIndex > stageIndex) stageIndex += 1;
